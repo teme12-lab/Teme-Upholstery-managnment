@@ -80,6 +80,10 @@ app.use("/api/orders", orderRoutes);
 
 app.use("/api/expenses", require("./routes/expenseRoutes"));
 
+/* MAIN ADMIN */
+
+app.use("/api/admin", require("./routes/adminRoutes"));
+
 /* CUSTOM DESIGN REQUESTS */
 
 app.use(

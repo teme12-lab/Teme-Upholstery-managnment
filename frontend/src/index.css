@@ -298,6 +298,8 @@ td { padding: 13px 15px; border-top: 1px solid #f2f0f3; color: #6d6772; font-siz
 .auth-switch button { padding: 0; border: 0; color: #c12f69; background: transparent; font-size: inherit; font-weight: 700; }
 .auth-note { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 25px 0 0; color: #a59eaa; font-size: 9px; text-align: center; }
 .auth-note svg { flex: 0 0 auto; color: #bb5a7f; }
+.main-admin-link { display: block; margin-top: 17px; color: #ae4c71; text-align: center; font-size: 10px; font-weight: 700; text-decoration: none; }
+.main-admin-link:hover { text-decoration: underline; }
 .auth-mobile-brand { display: none; }
 
 @media (max-width: 1100px) {

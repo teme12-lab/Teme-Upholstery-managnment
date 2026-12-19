@@ -7,7 +7,7 @@ const UserSchema = new mongoose.Schema({
   name: { type: String, trim: true, default: "" },
   phone: { type: String, unique: true, sparse: true },
   password: { type: String, required: true },
-  role: { type: String, default: "admin" }, // role is always admin
+  role: { type: String, enum: ["admin", "officer"], default: "officer" },
 });
 
 // Pre-save hook to hash password (Mongoose 7 syntax)

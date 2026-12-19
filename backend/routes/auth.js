@@ -14,14 +14,12 @@ router.get("/test", (req, res) => {
   });
 });
 
-/* =========================
-   REGISTER ADMIN
-========================= */
-router.post("/register", async (req, res) => {
+async function registerAccount(req, res, role, secretName) {
   try {
     const { name, phone, password, adminKey } = req.body;
     const normalizedName = typeof name === "string" ? name.trim() : "";
     const normalizedPhone = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
+    const accountLabel = role === "admin" ? "Main admin" : "Officer";
 
     if (!normalizedName || !normalizedPhone || !password || !adminKey) {
       return res.status(400).json({
@@ -51,14 +49,14 @@ router.post("/register", async (req, res) => {
       });
     }
 
-    if (!process.env.ADMIN_SECRET_KEY) {
+    if (!process.env[secretName]) {
       return res.status(503).json({
         success: false,
-        message: "Officer registration is not configured",
+        message: `${accountLabel} registration is not configured`,
       });
     }
 
-    if (adminKey !== process.env.ADMIN_SECRET_KEY) {
+    if (adminKey !== process.env[secretName]) {
       return res.status(403).json({
         success: false,
         message: "Invalid registration secret",
@@ -88,7 +86,7 @@ router.post("/register", async (req, res) => {
       name: normalizedName,
       phone: normalizedPhone,
       password,
-      role: "officer",
+      role,
     });
 
     const token = jwt.sign(
@@ -99,7 +97,7 @@ router.post("/register", async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Officer account created successfully",
+      message: `${accountLabel} account created successfully`,
       token,
       user: {
         id: newUser._id,
@@ -109,14 +107,22 @@ router.post("/register", async (req, res) => {
       },
     });
   } catch (err) {
-    console.error("❌ REGISTER ERROR:", err);
+    console.error(`❌ ${role.toUpperCase()} REGISTER ERROR:`, err);
 
     return res.status(500).json({
       success: false,
       message: "Server error",
     });
   }
-});
+}
+
+router.post("/register", (req, res) =>
+  registerAccount(req, res, "officer", "ADMIN_SECRET_KEY"),
+);
+
+router.post("/admin/register", (req, res) =>
+  registerAccount(req, res, "admin", "MAIN_ADMIN_SECRET_KEY"),
+);
 
 /* =========================
    LOGIN ADMIN

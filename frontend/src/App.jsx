@@ -18,6 +18,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import AdminPortal from "./pages/AdminPortal.jsx";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000")
   .replace(/\/+$/, "")
@@ -168,6 +169,7 @@ const TEXT = {
     passwordLength: "Password must be at least 8 characters.",
     authError: "We could not verify your account. Check your details and try again.",
     accountNote: "Officer accounts require the shared admin secret.",
+    mainAdminLink: "Main administrator? Sign in here",
     officer: "Order officer",
     authEyebrow: "Built for the workshop",
     authHeadlineFirst: "Every vehicle,",
@@ -317,6 +319,7 @@ const TEXT = {
     passwordLength: "የይለፍ ቃሉ ቢያንስ 8 ቁምፊዎች ይኑሩት።",
     authError: "መለያውን ማረጋገጥ አልተቻለም። መረጃዎን ይፈትሹ።",
     accountNote: "የሰራተኛ መለያ ለመፍጠር የአስተዳዳሪ ሚስጥር ያስፈልጋል።",
+    mainAdminLink: "ዋና አስተዳዳሪ ነዎት? እዚህ ይግቡ",
     officer: "የትዕዛዝ ሰራተኛ",
     authEyebrow: "ለአውደ ጥናቱ የተዘጋጀ",
     authHeadlineFirst: "እያንዳንዱ መኪና፣",
@@ -419,6 +422,14 @@ function AuthScreen({ language, setLanguage, onAuthenticated }) {
         method: "POST",
         body: JSON.stringify(body),
       });
+      if (result.user?.role === "admin") {
+        window.location.replace("/admin");
+        return;
+      }
+      if (result.user?.role !== "officer") {
+        setError(t("authError"));
+        return;
+      }
       onAuthenticated(result);
     } catch (requestError) {
       setError(requestError.message || t("authError"));
@@ -474,6 +485,7 @@ function AuthScreen({ language, setLanguage, onAuthenticated }) {
             </button>
           </p>
           <p className="auth-note"><ShieldCheck size={14} /> {t("accountNote")}</p>
+          <a className="main-admin-link" href="/admin">{t("mainAdminLink")}</a>
         </div>
       </section>
     </main>
@@ -793,7 +805,7 @@ function OrderRow({ order, t, language, onStatus, onFinish, busy }) {
   );
 }
 
-function App() {
+function OfficerWorkspace() {
   const [language, setLanguage] = useState(() => localStorage.getItem("teme-language") || "en");
   const [token, setToken] = useState(() => localStorage.getItem("teme-token") || "");
   const [user, setUser] = useState(getStoredUser);
@@ -993,6 +1005,15 @@ function App() {
 
 function EmptyState({ icon, title, hint, actionLabel, onAction }) {
   return <div className="empty-state"><div className="empty-icon">{createElement(icon, { size: 24 })}</div><h3>{title}</h3><p>{hint}</p><button type="button" className="button button-outline" onClick={onAction}><Plus size={16} />{actionLabel}</button></div>;
+}
+
+function App() {
+  const isAdminPath = window.location.pathname.replace(/\/+$/, "") === "/admin";
+  if (!isAdminPath && getStoredUser()?.role === "admin") {
+    window.location.replace("/admin");
+    return null;
+  }
+  return isAdminPath ? <AdminPortal /> : <OfficerWorkspace />;
 }
 
 export default App;

@@ -41,6 +41,8 @@ exports.createExpense = async (req, res) => {
       date,
       amount: parsedAmount,
       recordedBy: req.user._id,
+      recordedByName: req.user.name || "",
+      recordedByPhone: req.user.phone || "",
     });
 
     return res.status(201).json({ success: true, expense });

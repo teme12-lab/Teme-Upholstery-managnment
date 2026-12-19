@@ -2,9 +2,12 @@ import { createElement, useCallback, useEffect, useMemo, useState } from "react"
 import {
   Activity,
   ArrowUpRight,
+  BarChart3,
   CarFront,
   CircleDollarSign,
   Clock3,
+  Download,
+  Eye,
   LayoutDashboard,
   LogOut,
   ReceiptText,
@@ -12,7 +15,9 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import "./admin.css";
 
@@ -49,6 +54,47 @@ const COPY = {
     orders: "All orders",
     expenses: "All expenses",
     officers: "Officers",
+    reports: "Reports",
+    reportTitle: "Workshop performance report",
+    reportHint: "Compare orders, cash received, open balances, and expenses by officer.",
+    officerDirectory: "Officer directory",
+    activeOfficers: "Active accounts",
+    formerOfficer: "Former officer",
+    removeOfficer: "Remove account",
+    removeOfficerTitle: "Remove this officer account?",
+    removeOfficerPrompt: "This removes sign-in access. All orders and expenses will stay in the accounting history under this officer's name.",
+    removeOfficerConfirm: "Remove account",
+    cancel: "Cancel",
+    viewOfficerRecords: "View officer records",
+    orderCount: "Orders",
+    expenseCount: "Expense entries",
+    agreedValue: "Agreed order value",
+    outstanding: "Outstanding balance",
+    period: "Report period",
+    periodAll: "All time",
+    periodMonth: "This month",
+    periodYear: "This year",
+    reportOrders: "Orders by officer",
+    collectedVsExpenses: "Received payments vs expenses",
+    expenseBreakdown: "Expense breakdown",
+    expenseItems: "Entries",
+    exportCsv: "Download CSV",
+    noReportData: "No records for this report period.",
+    viewOrder: "Full order",
+    fullOrder: "Full order record",
+    customerInfo: "Customer information",
+    vehicleInfo: "Vehicle information",
+    vehicleModel: "Car model / brand",
+    serviceInfo: "Requested services",
+    customerProperties: "Items found in vehicle",
+    orderTimeline: "Order timeline",
+    createdAt: "Registered",
+    completedAt: "Finished",
+    remainingDue: "Remaining due",
+    noPhotos: "No photos recorded",
+    expenseReason: "Expense reason",
+    no: "No",
+    accountRemoved: "Officer account removed; records were kept.",
     overviewEyebrow: "WORKSHOP ACCOUNTING",
     welcome: "Workshop at a glance",
     welcomeHint: "A live view of officer activity, orders, and recorded spending.",
@@ -100,6 +146,7 @@ const COPY = {
     inProgress: "In progress",
     completed: "Completed",
     paymentMethod: "Payment method",
+    yes: "Yes",
     cash: "Cash",
     bankTransfer: "Bank transfer",
     details: "Full order record",
@@ -144,6 +191,47 @@ const COPY = {
     orders: "ሁሉም ትዕዛዞች",
     expenses: "ሁሉም ወጪዎች",
     officers: "ሰራተኞች",
+    reports: "ሪፖርቶች",
+    reportTitle: "የስራ ቦታ አፈጻጸም ሪፖርት",
+    reportHint: "የትዕዛዝ፣ የተቀበለ ክፍያ፣ ቀሪ ሂሳብ እና ወጪን በሰራተኛ ያወዳድሩ።",
+    officerDirectory: "የሰራተኞች ዝርዝር",
+    activeOfficers: "ንቁ መለያዎች",
+    formerOfficer: "የቀድሞ ሰራተኛ",
+    removeOfficer: "መለያ አስወግድ",
+    removeOfficerTitle: "የዚህን ሰራተኛ መለያ ያስወግዱ?",
+    removeOfficerPrompt: "ይህ የመግቢያ ፈቃዱን ያስወግዳል። ሁሉም ትዕዛዞችና ወጪዎች በሂሳብ ታሪክ ውስጥ በሰራተኛው ስም ይቆያሉ።",
+    removeOfficerConfirm: "መለያ አስወግድ",
+    cancel: "ይቅር",
+    viewOfficerRecords: "የሰራተኛ መዝገቦችን ይመልከቱ",
+    orderCount: "ትዕዛዞች",
+    expenseCount: "የወጪ መዝገቦች",
+    agreedValue: "የተስማሙበት የትዕዛዝ ዋጋ",
+    outstanding: "ያልተከፈለ ቀሪ ሂሳብ",
+    period: "የሪፖርት ጊዜ",
+    periodAll: "ሁሉም ጊዜ",
+    periodMonth: "ይህ ወር",
+    periodYear: "ይህ ዓመት",
+    reportOrders: "ትዕዛዞች በሰራተኛ",
+    collectedVsExpenses: "የተቀበለ ክፍያ ከወጪ ጋር",
+    expenseBreakdown: "የወጪ ዝርዝር ትንተና",
+    expenseItems: "መዝገቦች",
+    exportCsv: "CSV ያውርዱ",
+    noReportData: "በዚህ የሪፖርት ጊዜ መዝገብ የለም።",
+    viewOrder: "ሙሉ ትዕዛዝ",
+    fullOrder: "ሙሉ የትዕዛዝ መዝገብ",
+    customerInfo: "የደንበኛ መረጃ",
+    vehicleInfo: "የተሽከርካሪ መረጃ",
+    vehicleModel: "የመኪና ሞዴል / ብራንድ",
+    serviceInfo: "የተጠየቁ አገልግሎቶች",
+    customerProperties: "በተሽከርካሪው የተገኙ እቃዎች",
+    orderTimeline: "የትዕዛዝ ታሪክ",
+    createdAt: "የተመዘገበበት",
+    completedAt: "የተጠናቀቀበት",
+    remainingDue: "የቀረ ክፍያ",
+    noPhotos: "የፎቶ መዝገብ የለም",
+    expenseReason: "የወጪ ምክንያት",
+    no: "አይ",
+    accountRemoved: "የሰራተኛ መለያ ተወግዷል፤ መዝገቦቹ ተጠብቀዋል።",
     overviewEyebrow: "የስራ ቦታ ሂሳብ",
     welcome: "የስራ ቦታው አጠቃላይ እይታ",
     welcomeHint: "የሰራተኞች ስራ፣ ትዕዛዞች እና የተመዘገቡ ወጪዎች ማጠቃለያ።",
@@ -195,6 +283,7 @@ const COPY = {
     inProgress: "በሂደት ላይ",
     completed: "ተጠናቋል",
     paymentMethod: "የክፍያ ዘዴ",
+    yes: "አዎ",
     cash: "በጥሬ ገንዘብ",
     bankTransfer: "በባንክ ዝውውር",
     details: "ሙሉ የትዕዛዝ መዝገብ",
@@ -259,10 +348,38 @@ function officerId(value) {
 }
 
 function receivedAmount(order) {
-  return Math.max(
+  const total = Math.max(Number(order.totalPrice) || 0, 0);
+  const historyTotal = Array.isArray(order.paymentHistory)
+    ? order.paymentHistory.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+    : 0;
+  const recorded = Math.max(
     Number(order.amountReceived || 0),
     Number(order.advancePayment || 0),
   );
+  const inferred = order.remainingBalance == null
+    ? 0
+    : Math.max(total - Number(order.remainingBalance || 0), 0);
+  return Math.min(total, Math.max(recorded, historyTotal) || inferred);
+}
+
+function balanceAmount(order) {
+  return Math.max(Number(order.totalPrice || 0) - receivedAmount(order), 0);
+}
+
+function matchesReportPeriod(value, period) {
+  if (period === "all") return true;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const now = new Date();
+  return period === "month"
+    ? date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
+    : date.getFullYear() === now.getFullYear();
+}
+
+function csvCell(value) {
+  const text = String(value ?? "").replace(/\r?\n/g, " ");
+  const protectedText = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${protectedText.replace(/"/g, '""')}"`;
 }
 
 function AdminAuth({ language, setLanguage, onAuthenticated }) {
@@ -373,9 +490,14 @@ function AdminPortal() {
   const [expenses, setExpenses] = useState([]);
   const [tab, setTab] = useState("overview");
   const [selectedOfficer, setSelectedOfficer] = useState("");
+  const [reportPeriod, setReportPeriod] = useState("all");
+  const [officerToRemove, setOfficerToRemove] = useState(null);
+  const [deletingOfficer, setDeletingOfficer] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const t = useCallback((key) => COPY[language][key], [language]);
 
   useEffect(() => {
@@ -428,9 +550,63 @@ function AdminPortal() {
     setError("");
   }
 
+  async function removeOfficer() {
+    if (!officerToRemove) return;
+    setDeletingOfficer(String(officerToRemove._id));
+    setError("");
+    try {
+      await request(`/admin/officers/${officerToRemove._id}`, {
+        method: "DELETE",
+        token,
+      });
+      if (selectedOfficer === String(officerToRemove._id)) setSelectedOfficer("");
+      setOfficerToRemove(null);
+      setError("");
+      setMessage(t("accountRemoved"));
+      await loadRecords();
+    } catch (requestError) {
+      setError(requestError.message || t("loadError"));
+    } finally {
+      setDeletingOfficer("");
+    }
+  }
+
+  const officerDirectory = useMemo(() => {
+    const records = new Map(
+      officers.map((officer) => [
+        String(officer._id),
+        { ...officer, isFormer: false },
+      ]),
+    );
+    const addFormerOfficer = (id, name, phone) => {
+      const key = officerId(id);
+      if (!key || records.has(key)) return;
+      records.set(key, {
+        _id: key,
+        name: name || t("formerOfficer"),
+        phone: phone || "",
+        role: "former",
+        isFormer: true,
+      });
+    };
+    orders.forEach((order) => addFormerOfficer(
+      order.receivedBy,
+      order.receivedByName,
+      order.receivedByPhone,
+    ));
+    expenses.forEach((expense) => addFormerOfficer(
+      expense.recordedBy,
+      expense.recordedByName,
+      expense.recordedByPhone,
+    ));
+    return Array.from(records.values()).sort((left, right) =>
+      String(left.name || left.phone).localeCompare(String(right.name || right.phone)),
+    );
+  }, [expenses, officers, orders, t]);
+
   const officerNames = useMemo(
-    () => new Map(officers.map((officer) => [String(officer._id), officer.name || officer.phone])),
-    [officers],
+    () => new Map(officerDirectory.map((officer) => [String(officer._id), officer.name || officer.phone])),
+    [officerDirectory],
   );
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -441,6 +617,7 @@ function AdminPortal() {
         order.customerPhone,
         order.vehiclePlate,
         order.vehicleModel,
+        order.receivedByName,
         officerNames.get(officerId(order.receivedBy)),
       ].join(" ").toLowerCase();
       return matchesOfficer && (!term || text.includes(term));
@@ -453,13 +630,14 @@ function AdminPortal() {
       const text = [
         expense.name,
         expense.reason,
+        expense.recordedByName,
         officerNames.get(officerId(expense.recordedBy)),
       ].join(" ").toLowerCase();
       return matchesOfficer && (!term || text.includes(term));
     });
   }, [expenses, officerNames, search, selectedOfficer]);
 
-  const officerStats = useMemo(() => officers.map((officer) => {
+  const officerStats = useMemo(() => officerDirectory.map((officer) => {
     const officerOrders = orders.filter((order) => officerId(order.receivedBy) === String(officer._id));
     const officerExpenses = expenses.filter((expense) => officerId(expense.recordedBy) === String(officer._id));
     const collected = officerOrders.reduce((sum, order) => sum + receivedAmount(order), 0);
@@ -469,15 +647,59 @@ function AdminPortal() {
       orderCount: officerOrders.length,
       openCount: officerOrders.filter((order) => order.status !== "completed").length,
       completedCount: officerOrders.filter((order) => order.status === "completed").length,
+      agreedTotal: officerOrders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0),
       collected,
+      outstanding: officerOrders.reduce((sum, order) => sum + balanceAmount(order), 0),
+      expenseCount: officerExpenses.length,
       expenseTotal,
       net: collected - expenseTotal,
     };
-  }), [expenses, officers, orders]);
+  }), [expenses, officerDirectory, orders]);
 
   const visibleOfficerStats = selectedOfficer
     ? officerStats.filter((officer) => String(officer._id) === selectedOfficer)
     : officerStats;
+  const reportOrders = orders.filter((order) =>
+    (!selectedOfficer || officerId(order.receivedBy) === selectedOfficer) &&
+    matchesReportPeriod(order.createdAt, reportPeriod),
+  );
+  const reportExpenses = expenses.filter((expense) =>
+    (!selectedOfficer || officerId(expense.recordedBy) === selectedOfficer) &&
+    matchesReportPeriod(expense.date, reportPeriod),
+  );
+  const reportStats = officerDirectory
+    .filter((officer) => !selectedOfficer || String(officer._id) === selectedOfficer)
+    .map((officer) => {
+      const officerOrders = reportOrders.filter((order) => officerId(order.receivedBy) === String(officer._id));
+      const officerExpenses = reportExpenses.filter((expense) => officerId(expense.recordedBy) === String(officer._id));
+      const collectedTotal = officerOrders.reduce((sum, order) => sum + receivedAmount(order), 0);
+      const expenseTotal = officerExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+      return {
+        ...officer,
+        orderCount: officerOrders.length,
+        agreedTotal: officerOrders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0),
+        collected: collectedTotal,
+        outstanding: officerOrders.reduce((sum, order) => sum + balanceAmount(order), 0),
+        expenseCount: officerExpenses.length,
+        expenseTotal,
+        net: collectedTotal - expenseTotal,
+      };
+    });
+  const reportCollected = reportOrders.reduce((sum, order) => sum + receivedAmount(order), 0);
+  const reportExpenseTotal = reportExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+  const reportAgreed = reportOrders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0);
+  const expenseBreakdown = Array.from(reportExpenses.reduce((groups, expense) => {
+    const name = expense.name || t("expense");
+    const group = groups.get(name) || { name, count: 0, total: 0 };
+    group.count += 1;
+    group.total += Number(expense.amount || 0);
+    groups.set(name, group);
+    return groups;
+  }, new Map()).values()).sort((left, right) => right.total - left.total);
+  const largestReportValue = Math.max(
+    1,
+    ...reportStats.flatMap((officer) => [officer.collected, officer.expenseTotal]),
+  );
   const collected = visibleOrders.reduce((sum, order) => sum + receivedAmount(order), 0);
   const expenseTotal = visibleExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
   const netIncome = collected - expenseTotal;
@@ -492,10 +714,69 @@ function AdminPortal() {
     { key: "overview", label: t("overview"), icon: LayoutDashboard },
     { key: "orders", label: t("orders"), icon: CarFront, count: orders.length },
     { key: "expenses", label: t("expenses"), icon: ReceiptText },
+    { key: "officers", label: t("officers"), icon: Users },
+    { key: "reports", label: t("reports"), icon: BarChart3 },
   ];
-  const pageTitle = tab === "orders" ? t("orderRecords") : tab === "expenses" ? t("expenseRecords") : t("overview");
+  const pageTitle = tab === "orders"
+    ? t("orderRecords")
+    : tab === "expenses"
+      ? t("expenseRecords")
+      : tab === "officers"
+        ? t("officerDirectory")
+        : tab === "reports"
+          ? t("reportTitle")
+          : t("overview");
   const statusLabel = (status) => status === "completed" ? t("completed") : status === "in_progress" ? t("inProgress") : t("receivedStatus");
   const officerLabel = (id) => officerNames.get(officerId(id)) || t("unknownOfficer");
+
+  function exportReport() {
+    const rows = [
+      [t("reportTitle"), t(reportPeriod === "month" ? "periodMonth" : reportPeriod === "year" ? "periodYear" : "periodAll")],
+      [t("officer"), t("orderCount"), t("agreedValue"), t("collected"), t("outstanding"), t("expenseCount"), t("expensesTotal"), t("net")],
+      ...reportStats.map((officer) => [
+        officer.name || officer.phone,
+        officer.orderCount,
+        officer.agreedTotal,
+        officer.collected,
+        officer.outstanding,
+        officer.expenseCount,
+        officer.expenseTotal,
+        officer.net,
+      ]),
+      [],
+      [t("orderRecords"), t("customer"), t("phoneLabel"), t("vehicle"), t("services"), t("orderDate"), t("totalPrice"), t("received"), t("balance"), t("status"), t("officer")],
+      ...reportOrders.map((order) => [
+        t("orders"),
+        order.customerName,
+        order.customerPhone,
+        `${order.vehiclePlate || ""} ${order.vehicleModel || ""}`.trim(),
+        Array.isArray(order.services) ? order.services.join(", ") : "",
+        order.createdAt || "",
+        order.totalPrice,
+        receivedAmount(order),
+        balanceAmount(order),
+        statusLabel(order.status),
+        officerLabel(order.receivedBy),
+      ]),
+      [],
+      [t("expenseRecords"), t("officer"), t("expense"), t("expenseReason"), t("date"), t("amount")],
+      ...reportExpenses.map((expense) => [
+        t("expenses"),
+        officerLabel(expense.recordedBy),
+        expense.name,
+        expense.reason,
+        expense.date || "",
+        expense.amount,
+      ]),
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `teme-workshop-report-${reportPeriod}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="admin-app">
@@ -543,20 +824,21 @@ function AdminPortal() {
               <span>{t("filterOfficer")}</span>
               <select value={selectedOfficer} onChange={(event) => setSelectedOfficer(event.target.value)}>
                 <option value="">{t("allOfficers")}</option>
-                {officers.map((officer) => <option key={officer._id} value={String(officer._id)}>{officer.name || officer.phone}</option>)}
+                {officerDirectory.map((officer) => <option key={officer._id} value={String(officer._id)}>{officer.name || officer.phone}{officer.isFormer ? ` · ${t("formerOfficer")}` : ""}</option>)}
               </select>
             </label>
           </section>
           <section className="admin-metric-grid" aria-label={t("overview")}>
             <Metric icon={CarFront} label={t("totalOrders")} value={visibleOrders.length} accent="blue" />
             <Metric icon={Clock3} label={t("pendingOrders")} value={pendingCount} accent="amber" hint={`${completedCount} ${t("completedOrders").toLowerCase()}`} />
-            <Metric icon={Users} label={t("officersCount")} value={selectedOfficer ? 1 : officers.length} accent="violet" />
+            <Metric icon={Users} label={t("officersCount")} value={selectedOfficer ? 1 : officerDirectory.length} accent="violet" />
             <Metric icon={CircleDollarSign} label={t("collected")} value={money(collected, language)} accent="green" />
             <Metric icon={ReceiptText} label={t("expensesTotal")} value={money(expenseTotal, language)} accent="rose" />
             <Metric icon={Activity} label={t("netIncome")} value={money(netIncome, language)} accent="teal" hint={t("netHint")} />
           </section>
 
           {error && <div className="admin-alert" role="alert"><span>{error}</span><button type="button" onClick={loadRecords}>{t("refresh")}</button></div>}
+          {message && <div className="admin-success" role="status">{message}<button type="button" onClick={() => setMessage("")} aria-label={t("cancel")}><X size={15} /></button></div>}
           {loading && <div className="admin-loading"><span />{t("loading")}</div>}
 
           {tab === "overview" && <>
@@ -594,7 +876,7 @@ function AdminPortal() {
                     <td data-label={t("officer")}>{officerLabel(order.receivedBy)}</td>
                     <td data-label={t("vehicle")}><strong>{order.vehiclePlate}</strong><small>{order.vehicleModel}</small></td>
                     <td data-label={t("delivery")}>{dateLabel(order.deliveryDate, language)}</td>
-                    <td data-label={t("balance")}>{money(order.remainingBalance, language)}</td>
+                    <td data-label={t("balance")}>{money(balanceAmount(order), language)}</td>
                     <td data-label={t("status")}><StatusPill status={order.status} label={statusLabel(order.status)} /></td>
                   </tr>)}</tbody>
                 </table>
@@ -612,14 +894,14 @@ function AdminPortal() {
                 <thead><tr><th>{t("officer")}</th><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("services")}</th><th>{t("orderDate")}</th><th>{t("delivery")}</th><th>{t("totalPrice")}</th><th>{t("received")}</th><th>{t("balance")}</th><th>{t("status")}</th></tr></thead>
                 <tbody>{visibleOrders.map((order) => <tr key={order._id}>
                 <td data-label={t("officer")}>{officerLabel(order.receivedBy)}</td>
-                <td data-label={t("customer")}><strong>{order.customerName}</strong><small>{order.customerPhone}</small><OrderDetails order={order} language={language} t={t} /></td>
+                <td data-label={t("customer")}><strong>{order.customerName}</strong><small>{order.customerPhone}</small><button type="button" className="admin-view-order" onClick={() => setSelectedOrder(order)}><Eye size={14} />{t("viewOrder")}</button></td>
                   <td data-label={t("vehicle")}><strong>{order.vehiclePlate}</strong><small>{order.vehicleModel}</small></td>
                   <td data-label={t("services")} className="admin-services">{Array.isArray(order.services) ? order.services.join(", ") : "—"}</td>
                   <td data-label={t("orderDate")}>{dateLabel(order.createdAt, language)}</td>
                   <td data-label={t("delivery")}>{dateLabel(order.deliveryDate, language)}</td>
                   <td data-label={t("totalPrice")}>{money(order.totalPrice, language)}</td>
                   <td data-label={t("received")}>{money(receivedAmount(order), language)}</td>
-                  <td data-label={t("balance")}>{money(order.remainingBalance, language)}</td>
+                  <td data-label={t("balance")}>{money(balanceAmount(order), language)}</td>
                   <td data-label={t("status")}><StatusPill status={order.status} label={statusLabel(order.status)} /></td>
                 </tr>)}</tbody>
               </table>
@@ -645,6 +927,85 @@ function AdminPortal() {
             </div> : <EmptyState icon={ReceiptText} title={t("noExpenses")} hint={t("noActivity")} />}
           </section>}
 
+          {tab === "officers" && <section className="admin-directory-grid">
+            {officerStats.length ? officerStats.map((officer) => (
+              <article className={`admin-officer-card${officer.isFormer ? " former" : ""}`} key={officer._id}>
+                <div className="admin-officer-card-head">
+                  <span className="admin-person-avatar">{(officer.name || "O").slice(0, 1).toUpperCase()}</span>
+                  <div><h2>{officer.name || t("unknownOfficer")}</h2><p>{officer.phone || "—"}</p></div>
+                  <span className={`admin-account-state${officer.isFormer ? " former" : ""}`}>{officer.isFormer ? t("formerOfficer") : t("activeOfficers")}</span>
+                </div>
+                <div className="admin-officer-metrics">
+                  <div><small>{t("orderCount")}</small><strong>{officer.orderCount}</strong></div>
+                  <div><small>{t("open")} / {t("finished")}</small><strong>{officer.openCount} / {officer.completedCount}</strong></div>
+                  <div><small>{t("agreedValue")}</small><strong>{money(officer.agreedTotal, language)}</strong></div>
+                  <div><small>{t("collected")}</small><strong>{money(officer.collected, language)}</strong></div>
+                  <div><small>{t("outstanding")}</small><strong>{money(officer.outstanding, language)}</strong></div>
+                  <div><small>{t("expenseCount")}</small><strong>{officer.expenseCount} · {money(officer.expenseTotal, language)}</strong></div>
+                </div>
+                <div className="admin-officer-card-actions">
+                  <button type="button" className="admin-primary-button" onClick={() => { setSelectedOfficer(String(officer._id)); setTab("orders"); setSearch(""); }}>
+                    <Eye size={15} />{t("viewOfficerRecords")}
+                  </button>
+                  {!officer.isFormer && <button type="button" className="admin-remove-button" onClick={() => setOfficerToRemove(officer)}><Trash2 size={15} />{t("removeOfficer")}</button>}
+                </div>
+              </article>
+            )) : <EmptyState icon={Users} title={t("noOfficers")} hint={t("noActivity")} />}
+          </section>}
+
+          {tab === "reports" && <section className="admin-report-page">
+            <div className="admin-report-toolbar">
+              <div><span className="admin-overline">{t("reportTitle")}</span><p>{t("reportHint")}</p></div>
+              <div className="admin-report-actions">
+                <label className="admin-filter"><span>{t("period")}</span><select value={reportPeriod} onChange={(event) => setReportPeriod(event.target.value)}>
+                  <option value="all">{t("periodAll")}</option><option value="month">{t("periodMonth")}</option><option value="year">{t("periodYear")}</option>
+                </select></label>
+                <button type="button" className="admin-primary-button" onClick={exportReport}><Download size={16} />{t("exportCsv")}</button>
+              </div>
+            </div>
+            <div className="admin-report-summary">
+              <Metric icon={CarFront} label={t("orderCount")} value={reportOrders.length} accent="blue" />
+              <Metric icon={CircleDollarSign} label={t("agreedValue")} value={money(reportAgreed, language)} accent="violet" />
+              <Metric icon={Activity} label={t("collected")} value={money(reportCollected, language)} accent="green" />
+              <Metric icon={Clock3} label={t("outstanding")} value={money(reportOrders.reduce((sum, order) => sum + balanceAmount(order), 0), language)} accent="amber" />
+              <Metric icon={ReceiptText} label={t("expensesTotal")} value={money(reportExpenseTotal, language)} accent="rose" />
+            </div>
+            <div className="admin-report-columns">
+              <section className="admin-panel">
+                <div className="admin-panel-heading"><div><h2>{t("reportOrders")}</h2></div></div>
+                {reportStats.some((officer) => officer.orderCount || officer.expenseCount) ? <div className="admin-report-table-wrap">
+                  <table className="admin-table"><thead><tr><th>{t("officer")}</th><th>{t("orderCount")}</th><th>{t("agreedValue")}</th><th>{t("collected")}</th><th>{t("outstanding")}</th><th>{t("expensesTotal")}</th><th>{t("net")}</th></tr></thead>
+                    <tbody>{reportStats.filter((officer) => officer.orderCount || officer.expenseCount).map((officer) => <tr key={officer._id}>
+                      <td data-label={t("officer")}><strong>{officer.name || officer.phone}</strong>{officer.isFormer && <small>{t("formerOfficer")}</small>}</td>
+                      <td data-label={t("orderCount")}>{officer.orderCount}</td>
+                      <td data-label={t("agreedValue")}>{money(officer.agreedTotal, language)}</td>
+                      <td data-label={t("collected")}>{money(officer.collected, language)}</td>
+                      <td data-label={t("outstanding")}>{money(officer.outstanding, language)}</td>
+                      <td data-label={t("expensesTotal")}>{money(officer.expenseTotal, language)}</td>
+                      <td data-label={t("net")}>{money(officer.net, language)}</td>
+                    </tr>)}</tbody>
+                  </table>
+                </div> : <EmptyState icon={BarChart3} title={t("noReportData")} hint={t("reportHint")} />}
+              </section>
+              <section className="admin-panel admin-chart-panel">
+                <div className="admin-panel-heading"><div><h2>{t("collectedVsExpenses")}</h2></div></div>
+                {reportStats.some((officer) => officer.orderCount || officer.expenseCount) ? <div className="admin-bar-chart">
+                  {reportStats.filter((officer) => officer.orderCount || officer.expenseCount).map((officer) => <div className="admin-chart-row" key={officer._id}>
+                    <div className="admin-chart-label"><strong>{officer.name || officer.phone}</strong><span>{money(officer.collected, language)} / {money(officer.expenseTotal, language)}</span></div>
+                    <div className="admin-chart-track"><i className="received-bar" style={{ width: `${Math.max((officer.collected / largestReportValue) * 100, officer.collected > 0 ? 2 : 0)}%` }} /><i className="expense-bar" style={{ width: `${Math.max((officer.expenseTotal / largestReportValue) * 100, officer.expenseTotal > 0 ? 2 : 0)}%` }} /></div>
+                  </div>)}
+                  <div className="admin-chart-legend"><span><i className="received-bar" />{t("collected")}</span><span><i className="expense-bar" />{t("expensesTotal")}</span></div>
+                </div> : <EmptyState icon={BarChart3} title={t("noReportData")} hint={t("reportHint")} />}
+              </section>
+            </div>
+            <section className="admin-panel">
+              <div className="admin-panel-heading"><div><h2>{t("expenseBreakdown")}</h2></div></div>
+              {expenseBreakdown.length ? <div className="admin-breakdown-list">{expenseBreakdown.map((item) => <div key={item.name}>
+                <span><strong>{item.name}</strong><small>{item.count} {t("expenseItems")}</small></span><b>{money(item.total, language)}</b>
+              </div>)}</div> : <EmptyState icon={ReceiptText} title={t("noReportData")} hint={t("reportHint")} />}
+            </section>
+          </section>}
+
           <footer className="admin-footer"><span>© {new Date().getFullYear()} {t("brand")}</span><span>{user.name} · {t("portal")}</span></footer>
         </div>
       </main>
@@ -653,6 +1014,19 @@ function AdminPortal() {
           {createElement(Icon, { size: 19 })}<span>{label}</span>
         </button>)}
       </nav>
+      {selectedOrder && <OrderDetailModal order={selectedOrder} language={language} t={t} onClose={() => setSelectedOrder(null)} officerLabel={officerLabel} statusLabel={statusLabel} />}
+      {officerToRemove && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingOfficer) setOfficerToRemove(null); }}>
+        <section className="admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="remove-officer-title">
+          <button type="button" className="admin-modal-close" onClick={() => setOfficerToRemove(null)} aria-label={t("cancel")}><X size={20} /></button>
+          <span className="admin-confirm-icon"><Trash2 size={22} /></span>
+          <h2 id="remove-officer-title">{t("removeOfficerTitle")}</h2>
+          <p>{t("removeOfficerPrompt")}</p>
+          <div className="admin-confirm-actions">
+            <button type="button" className="admin-secondary-button" onClick={() => setOfficerToRemove(null)} disabled={Boolean(deletingOfficer)}>{t("cancel")}</button>
+            <button type="button" className="admin-remove-button" onClick={removeOfficer} disabled={Boolean(deletingOfficer)}><Trash2 size={15} />{deletingOfficer ? t("loading") : t("removeOfficerConfirm")}</button>
+          </div>
+        </section>
+      </div>}
     </div>
   );
 }
@@ -679,38 +1053,54 @@ function EmptyState({ icon: Icon, title, hint }) {
   return <div className="admin-empty"><span>{createElement(Icon, { size: 22 })}</span><strong>{title}</strong><p>{hint}</p></div>;
 }
 
-function OrderDetails({ order, language, t }) {
+function OrderDetailModal({ order, language, t, onClose, officerLabel, statusLabel }) {
   const paymentHistory = Array.isArray(order.paymentHistory) ? order.paymentHistory : [];
   const properties = Array.isArray(order.customerProperties) && order.customerProperties.length
     ? order.customerProperties
     : String(order.customerProperty || "").split("\n").filter(Boolean);
 
-  function photoLinks(photos) {
-    return Array.isArray(photos) && photos.length
-      ? photos.map((photo, index) => <a key={`${photo}-${index}`} href={photo} target="_blank" rel="noreferrer">{t("viewPhoto")} {index + 1}</a>)
-      : "—";
+  function photoGallery(photos, label) {
+    return Array.isArray(photos) && photos.length ? <div className="admin-photo-gallery">
+      {photos.map((photo, index) => <a key={`${photo}-${index}`} href={photo} target="_blank" rel="noreferrer" aria-label={`${t("viewPhoto")} ${index + 1}`}>
+        <img src={photo} alt={`${label} ${index + 1}`} loading="lazy" />
+        <span>{t("viewPhoto")} {index + 1}</span>
+      </a>)}
+    </div> : <p className="admin-modal-muted">{t("noPhotos")}</p>;
   }
 
   return (
-    <details className="admin-record-details">
-      <summary>{t("details")}</summary>
-      <dl>
-        <dt>{t("color")}</dt><dd>{order.colorPreference || "—"}</dd>
-        <dt>{t("design")}</dt><dd>{order.designPreference || "—"}</dd>
-        <dt>{t("property")}</dt><dd>{properties.length ? properties.join(", ") : "—"}</dd>
-        <dt>{t("paymentHistory")}</dt>
-        <dd>{paymentHistory.length
-          ? paymentHistory.map((payment, index) => (
-            <span className="admin-payment-entry" key={`${payment.kind}-${payment.receivedAt}-${index}`}>
-              {payment.kind === "advance" ? t("advancePayment") : t("finalPayment")} · {money(payment.amount, language)} · {payment.method === "bank_transfer" ? t("bankTransfer") : t("cash")}
-            </span>
-          ))
-          : money(receivedAmount(order), language)}</dd>
-        <dt>{t("beforePhotos")}</dt><dd className="admin-photo-links">{photoLinks(order.beforePhotos)}</dd>
-        <dt>{t("finishedPhotos")}</dt><dd className="admin-photo-links">{photoLinks(order.completionPhotos)}</dd>
-        <dt>{t("customerComment")}</dt><dd>{order.customerComment || "—"}</dd>
-      </dl>
-    </details>
+    <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="admin-order-modal" role="dialog" aria-modal="true" aria-labelledby="admin-order-title">
+        <header className="admin-order-modal-header">
+          <div><span className="admin-overline">{t("fullOrder")}</span><h2 id="admin-order-title">{order.customerName || "—"}</h2><p>{order.vehiclePlate || "—"} · {order.vehicleModel || "—"}</p></div>
+          <button type="button" className="admin-modal-close" onClick={onClose} aria-label={t("cancel")}><X size={20} /></button>
+        </header>
+        <div className="admin-order-modal-body">
+          <div className="admin-order-modal-status"><StatusPill status={order.status} label={statusLabel(order.status)} /><span>{t("officer")}: <strong>{officerLabel(order.receivedBy)}</strong></span></div>
+          <div className="admin-detail-grid">
+            <section><h3>{t("customerInfo")}</h3><dl><dt>{t("customer")}</dt><dd>{order.customerName || "—"}</dd><dt>{t("phoneLabel")}</dt><dd>{order.customerPhone || "—"}</dd></dl></section>
+            <section><h3>{t("vehicleInfo")}</h3><dl><dt>{t("vehicle")}</dt><dd>{order.vehiclePlate || "—"}</dd><dt>{t("vehicleModel")}</dt><dd>{order.vehicleModel || "—"}</dd><dt>{t("delivery")}</dt><dd>{dateLabel(order.deliveryDate, language)}</dd></dl></section>
+            <section><h3>{t("serviceInfo")}</h3><div className="admin-service-tags">{Array.isArray(order.services) && order.services.length ? order.services.map((service) => <span key={service}>{service}</span>) : "—"}</div><dl><dt>{t("color")}</dt><dd>{order.colorPreference || "—"}</dd><dt>{t("design")}</dt><dd>{order.designPreference || "—"}</dd></dl></section>
+            <section><h3>{t("paymentHistory")}</h3><dl>
+              <dt>{t("totalPrice")}</dt><dd>{money(order.totalPrice, language)}</dd>
+              <dt>{t("advancePayment")}</dt><dd>{order.advanceAccepted ? money(order.advancePayment, language) : t("no")}</dd>
+              {order.advanceAccepted && <><dt>{t("paymentMethod")}</dt><dd>{order.advancePaymentMethod === "bank_transfer" ? t("bankTransfer") : t("cash")}</dd></>}
+              <dt>{t("received")}</dt><dd>{money(receivedAmount(order), language)}</dd>
+              <dt>{t("remainingDue")}</dt><dd>{money(balanceAmount(order), language)}</dd>
+              <dt>{t("finalPayment")}</dt><dd>{order.finalPaymentReceived ? `${t("yes")} · ${order.finalPaymentMethod === "bank_transfer" ? t("bankTransfer") : t("cash")}` : t("no")}</dd>
+              {paymentHistory.length ? <><dt>{t("paymentHistory")}</dt><dd className="admin-payment-history">{paymentHistory.map((payment, index) => <span className="admin-payment-entry" key={`${payment.kind}-${payment.receivedAt}-${index}`}>
+                <strong>{payment.kind === "advance" ? t("advancePayment") : t("finalPayment")} · {money(payment.amount, language)}</strong><small>{payment.method === "bank_transfer" ? t("bankTransfer") : t("cash")} · {dateLabel(payment.receivedAt, language)}</small>
+              </span>)}</dd></> : null}
+            </dl></section>
+            <section><h3>{t("customerProperties")}</h3>{properties.length ? <ul className="admin-property-list">{properties.map((property, index) => <li key={`${property}-${index}`}>{property}</li>)}</ul> : <p className="admin-modal-muted">—</p>}</section>
+            <section><h3>{t("orderTimeline")}</h3><dl><dt>{t("createdAt")}</dt><dd>{dateLabel(order.createdAt, language)}</dd><dt>{t("completedAt")}</dt><dd>{dateLabel(order.completedAt, language)}</dd><dt>{t("status")}</dt><dd><StatusPill status={order.status} label={statusLabel(order.status)} /></dd></dl></section>
+          </div>
+          <section className="admin-modal-photo-section"><h3>{t("beforePhotos")}</h3>{photoGallery(order.beforePhotos, t("beforePhotos"))}</section>
+          <section className="admin-modal-photo-section"><h3>{t("finishedPhotos")}</h3>{photoGallery(order.completionPhotos, t("finishedPhotos"))}</section>
+          <section className="admin-modal-comment"><h3>{t("customerComment")}</h3><p>{order.customerComment || "—"}</p></section>
+        </div>
+      </section>
+    </div>
   );
 }
 

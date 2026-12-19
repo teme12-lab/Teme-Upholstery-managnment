@@ -50,6 +50,8 @@ const OrderSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    receivedByName: { type: String, trim: true, default: "" },
+    receivedByPhone: { type: String, trim: true, default: "" },
   },
   { timestamps: true },
 );

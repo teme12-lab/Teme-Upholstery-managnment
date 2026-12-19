@@ -11,6 +11,8 @@ const ExpenseSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    recordedByName: { type: String, trim: true, default: "" },
+    recordedByPhone: { type: String, trim: true, default: "" },
   },
   { timestamps: true },
 );

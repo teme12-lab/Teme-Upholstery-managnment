@@ -151,6 +151,8 @@ exports.createOrder = async (req, res) => {
       customerProperties: parsedProperties,
       beforePhotos: photos.map((photo) => photo.path),
       receivedBy: req.user._id,
+      receivedByName: req.user.name || "",
+      receivedByPhone: req.user.phone || "",
     });
 
     return res.status(201).json({ success: true, order });

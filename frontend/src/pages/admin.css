@@ -1026,6 +1026,11 @@
 }
 
 .admin-view-order:hover { background: #e6f4f0; }
+.admin-orders-tools { display: flex; align-items: center; gap: 8px; }
+.admin-delete-all-orders { min-height: 34px; padding: 0 10px; white-space: nowrap; }
+.admin-delete-all-confirm { display: grid; gap: 7px; margin-top: 17px; color: #536871; font-size: 10px; font-weight: 700; }
+.admin-delete-all-confirm input { min-height: 42px; padding: 0 11px; border: 1px solid #e1c4c0; border-radius: 8px; outline: 0; color: #a44940; background: #fffafa; font-weight: 800; letter-spacing: 1px; }
+.admin-delete-all-confirm input:focus { border-color: #cb8379; box-shadow: 0 0 0 3px #cf77751a; }
 .admin-primary-button,
 .admin-remove-button,
 .admin-secondary-button { gap: 8px; cursor: pointer; }
@@ -1270,7 +1275,11 @@
   .admin-metric-top i { width: 27px; height: 27px; flex-basis: 27px; }
   .admin-metric > strong { margin-top: 9px; font-size: clamp(15px, 4vw, 20px); }
   .admin-panel { margin-bottom: 12px; }
+  .admin-orders-panel > .admin-panel-heading { align-items: stretch; flex-direction: column; }
   .admin-panel-heading { min-height: 66px; padding: 12px; }
+  .admin-orders-tools { width: 100%; align-items: stretch; flex-direction: column; }
+  .admin-orders-tools .admin-search { width: 100%; }
+  .admin-orders-tools .admin-delete-all-orders { min-height: 36px; }
   .admin-panel-heading h2 { font-size: 14px; }
   .admin-panel-heading p { font-size: 8px; line-height: 1.5; }
   .admin-directory-grid { grid-template-columns: 1fr; gap: 10px; }

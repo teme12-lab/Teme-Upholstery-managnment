@@ -154,6 +154,35 @@ router.get("/customers", async (req, res) => {
   }
 });
 
+router.delete("/orders", async (req, res) => {
+  try {
+    const orders = await Order.find().select(
+      "_id beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds",
+    );
+    if (!orders.length) {
+      return res.json({
+        success: true,
+        deletedOrders: 0,
+        message: "There are no order records to delete",
+      });
+    }
+
+    await removeOrderPhotos(orders);
+    const deletion = await Order.deleteMany({});
+    return res.json({
+      success: true,
+      deletedOrders: deletion.deletedCount || 0,
+      message: "All current orders and their photos were deleted",
+    });
+  } catch (error) {
+    console.error("Delete all order records failed:", error);
+    return res.status(502).json({
+      success: false,
+      message: error.message || "Unable to delete all order records",
+    });
+  }
+});
+
 router.delete("/customers/:customerKey", async (req, res) => {
   try {
     const key = req.params.customerKey;

@@ -52,6 +52,12 @@ const COPY = {
     loadError: "Unable to load main admin records.",
     overview: "Overview",
     orders: "All orders",
+    deleteAllOrders: "Delete all orders",
+    deleteAllOrdersTitle: "Delete every current order?",
+    deleteAllOrdersPrompt: "Permanently deletes every order, including orders left by deleted officers, and all before/after photos. Customer histories built from these orders will disappear. Expenses and closed audit summaries remain.",
+    deleteAllOrdersType: "Type DELETE to confirm this irreversible action.",
+    deleteAllOrdersConfirm: "Permanently delete all orders",
+    ordersDeleted: "All current orders and their photos were deleted.",
     expenses: "All expenses",
     officers: "Officers",
     customers: "Customers",
@@ -219,6 +225,12 @@ const COPY = {
     loadError: "የዋና አስተዳዳሪ መረጃዎችን መጫን አልተቻለም።",
     overview: "አጠቃላይ እይታ",
     orders: "ሁሉም ትዕዛዞች",
+    deleteAllOrders: "ሁሉንም ትዕዛዞች ሰርዝ",
+    deleteAllOrdersTitle: "ሁሉንም ያሉ ትዕዛዞች ይሰርዙ?",
+    deleteAllOrdersPrompt: "ሁሉንም ትዕዛዞች፣ የተሰረዙ ሰራተኞች ትዕዛዞችን ጨምሮ፣ እና የመጀመሪያ/የመጨረሻ ፎቶዎችን በቋሚነት ይሰርዛል። ከእነዚህ ትዕዛዞች የተገነቡ የደንበኛ ታሪኮች ይጠፋሉ። ወጪዎችና የተዘጉ ኦዲቶች ይቆያሉ።",
+    deleteAllOrdersType: "ይህን የማይቀለበስ ተግባር ለማረጋገጥ DELETE ይተይቡ።",
+    deleteAllOrdersConfirm: "ሁሉንም ትዕዛዞች በቋሚነት ሰርዝ",
+    ordersDeleted: "ሁሉም ያሉ ትዕዛዞችና ፎቶዎቻቸው ተሰርዘዋል።",
     expenses: "ሁሉም ወጪዎች",
     officers: "ሰራተኞች",
     customers: "ደንበኞች",
@@ -593,6 +605,9 @@ function AdminPortal() {
   const [reportPeriod, setReportPeriod] = useState("current");
   const [officerToRemove, setOfficerToRemove] = useState(null);
   const [deletingOfficer, setDeletingOfficer] = useState("");
+  const [confirmDeleteAllOrders, setConfirmDeleteAllOrders] = useState(false);
+  const [deleteAllOrdersPhrase, setDeleteAllOrdersPhrase] = useState("");
+  const [deletingAllOrders, setDeletingAllOrders] = useState(false);
   const [customerToRemove, setCustomerToRemove] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -724,6 +739,25 @@ function AdminPortal() {
         : requestError.message || t("loadError"));
     } finally {
       setDeletingCustomer(false);
+    }
+  }
+
+  async function deleteAllOrders() {
+    if (deleteAllOrdersPhrase !== "DELETE") return;
+    setDeletingAllOrders(true);
+    setError("");
+    try {
+      await request("/admin/orders", { method: "DELETE", token });
+      setConfirmDeleteAllOrders(false);
+      setDeleteAllOrdersPhrase("");
+      setMessage(t("ordersDeleted"));
+      await loadRecords();
+    } catch (requestError) {
+      setError(requestError.message === "Request failed (404)"
+        ? t("endpointNotAvailable")
+        : requestError.message || t("loadError"));
+    } finally {
+      setDeletingAllOrders(false);
     }
   }
 
@@ -1104,10 +1138,15 @@ function AdminPortal() {
             </section>
           </>}
 
-          {tab === "orders" && <section className="admin-panel">
+          {tab === "orders" && <section className="admin-panel admin-orders-panel">
             <div className="admin-panel-heading">
               <div><span className="admin-overline">{t("orders")}</span><h2>{t("orderRecords")}</h2></div>
-              <SearchField value={search} onChange={setSearch} placeholder={t("search")} />
+              <div className="admin-orders-tools">
+                <SearchField value={search} onChange={setSearch} placeholder={t("search")} />
+                <button type="button" className="admin-remove-button admin-delete-all-orders" onClick={() => { setDeleteAllOrdersPhrase(""); setConfirmDeleteAllOrders(true); }}>
+                  <Trash2 size={15} />{t("deleteAllOrders")}
+                </button>
+              </div>
             </div>
             {visibleOrders.length ? <div className="admin-table-scroll">
               <table className="admin-table admin-orders-table">
@@ -1318,6 +1357,19 @@ function AdminPortal() {
           <div className="admin-confirm-actions">
             <button type="button" className="admin-secondary-button" onClick={() => setCustomerToRemove(null)} disabled={deletingCustomer}>{t("cancel")}</button>
             <button type="button" className="admin-remove-button" onClick={deleteCustomer} disabled={deletingCustomer}><Trash2 size={15} />{deletingCustomer ? t("loading") : t("deleteCustomer")}</button>
+          </div>
+        </section>
+      </div>}
+      {confirmDeleteAllOrders && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingAllOrders) setConfirmDeleteAllOrders(false); }}>
+        <section className="admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-all-orders-title">
+          <button type="button" className="admin-modal-close" onClick={() => setConfirmDeleteAllOrders(false)} aria-label={t("cancel")}><X size={20} /></button>
+          <span className="admin-confirm-icon"><Trash2 size={22} /></span>
+          <h2 id="delete-all-orders-title">{t("deleteAllOrdersTitle")}</h2>
+          <p>{t("deleteAllOrdersPrompt")}</p>
+          <label className="admin-delete-all-confirm">{t("deleteAllOrdersType")}<input value={deleteAllOrdersPhrase} onChange={(event) => setDeleteAllOrdersPhrase(event.target.value)} autoComplete="off" /></label>
+          <div className="admin-confirm-actions">
+            <button type="button" className="admin-secondary-button" onClick={() => setConfirmDeleteAllOrders(false)} disabled={deletingAllOrders}>{t("cancel")}</button>
+            <button type="button" className="admin-remove-button" onClick={deleteAllOrders} disabled={deletingAllOrders || deleteAllOrdersPhrase !== "DELETE"}><Trash2 size={15} />{deletingAllOrders ? t("loading") : t("deleteAllOrdersConfirm")}</button>
           </div>
         </section>
       </div>}

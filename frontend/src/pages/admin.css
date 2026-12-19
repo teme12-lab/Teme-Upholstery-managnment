@@ -1244,10 +1244,24 @@
 .admin-modal-photo-section,
 .admin-modal-comment { margin-top: 12px; }
 .admin-photo-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 9px; }
-.admin-photo-gallery a { position: relative; display: block; height: 130px; overflow: hidden; border-radius: 9px; background: #e9eff0; }
+.admin-photo-gallery button { position: relative; display: block; height: 130px; overflow: hidden; padding: 0; border: 0; border-radius: 9px; background: #e9eff0; cursor: zoom-in; text-align: left; }
 .admin-photo-gallery img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
-.admin-photo-gallery a:hover img { transform: scale(1.04); }
-.admin-photo-gallery a span { position: absolute; right: 0; bottom: 0; left: 0; padding: 7px; color: #fff; background: #10232d9c; font-size: 9px; }
+.admin-photo-gallery button:hover img { transform: scale(1.04); }
+.admin-photo-gallery button span { position: absolute; right: 0; bottom: 0; left: 0; padding: 7px; color: #fff; background: #10232d9c; font-size: 9px; }
+.admin-photo-lightbox { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 72px 80px 42px; background: #07131ded; backdrop-filter: blur(9px); animation: admin-lightbox-enter .16s ease-out; }
+.admin-photo-lightbox figure { display: grid; width: min(100%, 1180px); height: 100%; grid-template-rows: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 14px; margin: 0; }
+.admin-photo-lightbox figure img { display: block; width: 100%; height: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 18px 42px #0008); }
+.admin-photo-lightbox figcaption { max-width: 90vw; overflow: hidden; color: #e6eff1; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.admin-lightbox-close,
+.admin-lightbox-nav { position: absolute; display: grid; width: 46px; height: 46px; place-items: center; border: 1px solid #ffffff35; border-radius: 50%; color: #fff; background: #ffffff18; cursor: pointer; transition: background .16s ease, transform .16s ease; }
+.admin-lightbox-close:hover,
+.admin-lightbox-nav:hover { transform: scale(1.05); background: #ffffff30; }
+.admin-lightbox-close { top: 20px; right: 22px; }
+.admin-lightbox-nav { top: 50%; transform: translateY(-50%); }
+.admin-lightbox-nav:hover { transform: translateY(-50%) scale(1.05); }
+.admin-lightbox-nav.previous { left: 23px; }
+.admin-lightbox-nav.next { right: 23px; }
+@keyframes admin-lightbox-enter { from { opacity: 0; } to { opacity: 1; } }
 .admin-modal-muted { margin: 0; color: #9aa6ab; font-size: 10px; }
 .admin-modal-comment p { margin: 0; color: #53666e; font-size: 10px; line-height: 1.6; white-space: pre-wrap; }
 .admin-confirm-modal { position: relative; width: min(100%, 430px); padding: 26px; }
@@ -1385,5 +1399,12 @@
   .admin-officer-metrics > div { padding: 9px; }
   .admin-officer-card-actions > button { flex: 1; padding-right: 8px; padding-left: 8px; font-size: 9px; }
   .admin-photo-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-photo-gallery a { height: 115px; }
+  .admin-photo-gallery button { height: 115px; }
+  .admin-photo-lightbox { padding: 62px 12px 30px; }
+  .admin-lightbox-close { top: 10px; right: 10px; width: 40px; height: 40px; }
+  .admin-lightbox-nav { width: 38px; height: 38px; background: #06121dc2; }
+  .admin-lightbox-nav.previous { left: 8px; }
+  .admin-lightbox-nav.next { right: 8px; }
+  .admin-photo-lightbox figure { width: 100%; gap: 10px; }
+  .admin-photo-lightbox figcaption { font-size: 10px; }
 }

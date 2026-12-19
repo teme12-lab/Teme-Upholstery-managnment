@@ -4,6 +4,8 @@ import {
   ArrowUpRight,
   BarChart3,
   CarFront,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   Clock3,
   Download,
@@ -190,6 +192,9 @@ const COPY = {
     advancePayment: "Advance",
     finalPayment: "Final payment",
     viewPhoto: "Open photo",
+    photoPreview: "Photo preview",
+    previousPhoto: "Previous photo",
+    nextPhoto: "Next photo",
     expenseOverview: "Expenses",
     accountCreated: "Admin account created. You are signed in.",
   },
@@ -357,6 +362,9 @@ const COPY = {
     advancePayment: "ቅድመ ክፍያ",
     finalPayment: "የመጨረሻ ክፍያ",
     viewPhoto: "ፎቶ ይክፈቱ",
+    photoPreview: "የፎቶ ቅድመ እይታ",
+    previousPhoto: "ያለፈው ፎቶ",
+    nextPhoto: "ቀጣዩ ፎቶ",
     expenseOverview: "ወጪዎች",
     accountCreated: "የአስተዳዳሪ መለያ ተፈጥሯል። ገብተዋል።",
   },
@@ -1475,17 +1483,36 @@ function CustomerDetailsModal({ customer, language, t, onClose, onDelete, onOpen
 }
 
 function OrderDetailModal({ order, language, t, onClose, officerLabel, statusLabel }) {
+  const [photoPreview, setPhotoPreview] = useState(null);
   const paymentHistory = Array.isArray(order.paymentHistory) ? order.paymentHistory : [];
   const properties = Array.isArray(order.customerProperties) && order.customerProperties.length
     ? order.customerProperties
     : String(order.customerProperty || "").split("\n").filter(Boolean);
 
+  useEffect(() => {
+    if (!photoPreview) return undefined;
+    function handlePreviewKeys(event) {
+      if (event.key === "Escape") setPhotoPreview(null);
+      if (photoPreview.photos.length < 2) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setPhotoPreview((current) => ({ ...current, index: (current.index - 1 + current.photos.length) % current.photos.length }));
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setPhotoPreview((current) => ({ ...current, index: (current.index + 1) % current.photos.length }));
+      }
+    }
+    window.addEventListener("keydown", handlePreviewKeys);
+    return () => window.removeEventListener("keydown", handlePreviewKeys);
+  }, [photoPreview]);
+
   function photoGallery(photos, label) {
     return Array.isArray(photos) && photos.length ? <div className="admin-photo-gallery">
-      {photos.map((photo, index) => <a key={`${photo}-${index}`} href={photo} target="_blank" rel="noreferrer" aria-label={`${t("viewPhoto")} ${index + 1}`}>
+      {photos.map((photo, index) => <button key={`${photo}-${index}`} type="button" aria-label={`${t("viewPhoto")} ${index + 1}`} onClick={() => setPhotoPreview({ photos, index, label })}>
         <img src={photo} alt={`${label} ${index + 1}`} loading="lazy" />
         <span>{t("viewPhoto")} {index + 1}</span>
-      </a>)}
+      </button>)}
     </div> : <p className="admin-modal-muted">{t("noPhotos")}</p>;
   }
 
@@ -1521,6 +1548,17 @@ function OrderDetailModal({ order, language, t, onClose, officerLabel, statusLab
           <section className="admin-modal-comment"><h3>{t("customerComment")}</h3><p>{order.customerComment || "—"}</p></section>
         </div>
       </section>
+      {photoPreview && <div className="admin-photo-lightbox" role="dialog" aria-modal="true" aria-label={t("photoPreview")} onMouseDown={(event) => { if (event.target === event.currentTarget) setPhotoPreview(null); }}>
+        <button type="button" className="admin-lightbox-close" onClick={() => setPhotoPreview(null)} aria-label={t("cancel")}><X size={21} /></button>
+        {photoPreview.photos.length > 1 && <>
+          <button type="button" className="admin-lightbox-nav previous" onClick={() => setPhotoPreview((current) => ({ ...current, index: (current.index - 1 + current.photos.length) % current.photos.length }))} aria-label={t("previousPhoto")}><ChevronLeft size={25} /></button>
+          <button type="button" className="admin-lightbox-nav next" onClick={() => setPhotoPreview((current) => ({ ...current, index: (current.index + 1) % current.photos.length }))} aria-label={t("nextPhoto")}><ChevronRight size={25} /></button>
+        </>}
+        <figure>
+          <img src={photoPreview.photos[photoPreview.index]} alt={`${photoPreview.label} ${photoPreview.index + 1}`} />
+          <figcaption>{photoPreview.label} · {photoPreview.index + 1} / {photoPreview.photos.length}</figcaption>
+        </figure>
+      </div>}
     </div>
   );
 }

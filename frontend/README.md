@@ -12,4 +12,4 @@ Bilingual (English and Amharic) order and expense workspace for Teme Upholstery 
 
 Each officer sees their own orders and expenses. Main administrators can review all officers, orders, and expenses from `/admin`; records retain the officer who created them.
 
-The overview's net income is recorded payments received (advance and final payments) minus recorded expenses. Officers choose cash or bank transfer for each payment; unpaid balances remain outstanding when finishing an order.
+The overview's net income is recorded payments received (advance and final payments) minus recorded expenses. Officers choose cash or bank transfer for each payment; the completion form recalculates and displays the remaining amount due after any advance, and unpaid balances remain outstanding.

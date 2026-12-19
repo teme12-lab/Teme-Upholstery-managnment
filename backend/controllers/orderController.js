@@ -22,6 +22,25 @@ exports.uploadOrderPhotos = upload.fields([
   { name: "completionPhotos", maxCount: 8 },
 ]);
 
+function getPaymentTotals(order) {
+  const total = Math.max(Number(order.totalPrice) || 0, 0);
+  const paymentHistoryTotal = (order.paymentHistory || []).reduce(
+    (sum, payment) => sum + Number(payment.amount || 0),
+    0,
+  );
+  const balanceBasedTotal = order.remainingBalance == null
+    ? 0
+    : Math.max(total - Number(order.remainingBalance || 0), 0);
+  const recordedReceived = Math.max(
+    Number(order.amountReceived || 0),
+    Number(order.advancePayment || 0),
+    paymentHistoryTotal,
+  );
+  const received = Math.min(total, recordedReceived > 0 ? recordedReceived : balanceBasedTotal);
+
+  return { received, due: Math.max(total - received, 0) };
+}
+
 exports.createOrder = async (req, res) => {
   try {
     const {
@@ -211,7 +230,10 @@ exports.updateOrderStatus = async (req, res) => {
         });
       }
 
-      const due = Number(order.remainingBalance || 0);
+      const { received, due } = getPaymentTotals(order);
+      order.amountReceived = received;
+      order.remainingBalance = due;
+
       if (paymentReceived === "true" && due > 0) {
         if (!["cash", "bank_transfer"].includes(paymentMethod)) {
           return res.status(400).json({
@@ -220,18 +242,12 @@ exports.updateOrderStatus = async (req, res) => {
           });
         }
 
-        const previousPayments = (order.paymentHistory || []).reduce(
-          (sum, payment) => sum + Number(payment.amount || 0),
-          0,
-        );
-        const previouslyReceived =
-          previousPayments || Number(order.advancePayment || 0);
         order.paymentHistory.push({
           kind: "final",
           amount: due,
           method: paymentMethod,
         });
-        order.amountReceived = previouslyReceived + due;
+        order.amountReceived = Math.min(Number(order.totalPrice), received + due);
         order.remainingBalance = 0;
         order.finalPaymentReceived = true;
         order.finalPaymentMethod = paymentMethod;

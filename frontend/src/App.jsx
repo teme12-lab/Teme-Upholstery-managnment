@@ -32,6 +32,7 @@ const SERVICES = [
   "Roof Upholstery",
   "Steering Wheel",
   "Full Upholstery",
+  "Gear Leather Wrap",
 ];
 const TODAY = () => {
   const date = new Date();
@@ -59,10 +60,19 @@ const TEXT = {
     totalOrders: "Total orders",
     pendingOrders: "Pending orders",
     pendingOrdersFoot: "waiting to be finished",
+    paymentsReceived: "Payments received",
     netIncome: "Net income",
     netIncomeFoot: "money received minus expenses",
     expensesTotal: "Expenses recorded",
     recentOrders: "Recent orders",
+    viewAllOrders: "View all orders",
+    workQueue: "Work queue",
+    receivedOrders: "New orders",
+    workingOrders: "In progress",
+    finishedOrders: "Finished",
+    noRecentOrders: "Your recent orders will appear here.",
+    quickOrderHint: "Capture customer and vehicle details.",
+    quickExpenseHint: "Record a workshop cost.",
     allOrders: "All orders",
     recentExpenses: "Recent expenses",
     viewExpenses: "View expenses",
@@ -141,8 +151,9 @@ const TEXT = {
     finishedPhotos: "Finished vehicle photos",
     finishConfirm: "Complete order",
     fullPaymentReceived: "Was the full payment received?",
-    remainingPaymentReceived: "Was the remaining balance paid?",
+    remainingPaymentReceived: "Was the remaining balance received?",
     completionPaymentHint: "Record the payment status before finishing this order.",
+    remainingDue: "Remaining amount due",
     customerComment: "Customer comment",
     customerCommentPlaceholder: "Add the customer's feedback or handover notes...",
     serviceRequired: "Choose at least one service.",
@@ -191,6 +202,7 @@ const TEXT = {
       "Roof Upholstery",
       "Steering Wheel",
       "Full Upholstery",
+      "Gear Leather Wrap",
     ],
   },
   am: {
@@ -209,10 +221,19 @@ const TEXT = {
     totalOrders: "ጠቅላላ ትዕዛዞች",
     pendingOrders: "ያልተጠናቀቁ ትዕዛዞች",
     pendingOrdersFoot: "ለመጠናቀቅ በመጠባበቅ ላይ",
+    paymentsReceived: "የተቀበለ ክፍያ",
     netIncome: "የተጣራ ገቢ",
     netIncomeFoot: "የተቀበለ ገንዘብ ከወጪ በኋላ",
     expensesTotal: "ጠቅላላ ወጪ",
     recentOrders: "የቅርብ ጊዜ ትዕዛዞች",
+    viewAllOrders: "ሁሉንም ትዕዛዞች ይመልከቱ",
+    workQueue: "የስራ ዝርዝር",
+    receivedOrders: "አዲስ ትዕዛዞች",
+    workingOrders: "በሂደት ላይ",
+    finishedOrders: "የተጠናቀቁ",
+    noRecentOrders: "የቅርብ ጊዜ ትዕዛዞችዎ እዚህ ይታያሉ።",
+    quickOrderHint: "የደንበኛና የተሽከርካሪ መረጃ ይመዝግቡ።",
+    quickExpenseHint: "የስራ ቦታ ወጪ ይመዝግቡ።",
     allOrders: "ሁሉም ትዕዛዞች",
     recentExpenses: "የቅርብ ጊዜ ወጪዎች",
     viewExpenses: "ወጪዎችን ይመልከቱ",
@@ -291,8 +312,9 @@ const TEXT = {
     finishedPhotos: "የተጠናቀቀ ስራ ፎቶዎች",
     finishConfirm: "ትዕዛዝ አጠናቅቅ",
     fullPaymentReceived: "ሙሉ ክፍያ ተቀብለዋል?",
-    remainingPaymentReceived: "ቀሪ ሂሳቡ ተከፍሏል?",
+    remainingPaymentReceived: "ቀሪው ክፍያ ተቀብለዋል?",
     completionPaymentHint: "ትዕዛዙን ከመጨረስዎ በፊት የክፍያ ሁኔታውን ይመዝግቡ።",
+    remainingDue: "የቀረ ክፍያ",
     customerComment: "የደንበኛ አስተያየት",
     customerCommentPlaceholder: "የደንበኛውን አስተያየት ወይም የማስረከቢያ ማስታወሻ ያስገቡ...",
     serviceRequired: "ቢያንስ አንድ አገልግሎት ይምረጡ።",
@@ -339,8 +361,9 @@ const TEXT = {
       "የወንበር አፕሆልስተሪ",
       "የወለል / ምንጣፍ አፕሆልስተሪ",
       "የጣሪያ አፕሆልስተሪ",
-      "ስቲሪንግ ዊል",
+      "መሪ",
       "ሙሉ አፕሆልስተሪ",
+      "የማርሽ እጀታ",
     ],
   },
 };
@@ -366,6 +389,35 @@ function money(value, language = "en") {
   const locale = language === "am" ? "am-ET" : "en-US";
   const currency = language === "am" ? "ብር" : "Birr";
   return `${Number(value || 0).toLocaleString(locale)} ${currency}`;
+}
+
+function collectedFromOrder(order) {
+  const total = Math.max(Number(order.totalPrice) || 0, 0);
+  const historyTotal = Array.isArray(order.paymentHistory)
+    ? order.paymentHistory.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+    : 0;
+  const balanceBasedTotal = order.remainingBalance == null
+    ? 0
+    : Math.max(total - Number(order.remainingBalance || 0), 0);
+  const recordedReceived = Math.max(
+    Number(order.amountReceived || 0),
+    Number(order.advancePayment || 0),
+    historyTotal,
+  );
+  return Math.min(total, recordedReceived > 0 ? recordedReceived : balanceBasedTotal);
+}
+
+function balanceDue(order) {
+  return Math.max(Number(order.totalPrice || 0) - collectedFromOrder(order), 0);
+}
+
+function hasAdvancePayment(order) {
+  return Boolean(
+    order.advanceAccepted ||
+    Number(order.advancePayment || 0) > 0 ||
+    (Array.isArray(order.paymentHistory) &&
+      order.paymentHistory.some((payment) => payment.kind === "advance" && Number(payment.amount) > 0)),
+  );
 }
 
 function localDate(value) {
@@ -723,14 +775,14 @@ function ExpenseModal({ t, token, onClose, onSaved }) {
   );
 }
 
-function FinishOrderModal({ order, t, token, onClose, onSaved }) {
+function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
   const [paymentReceived, setPaymentReceived] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const outstandingBalance = Number(order.remainingBalance || 0);
-  const hadAdvance = Boolean(order.advanceAccepted || Number(order.advancePayment || 0) > 0);
+  const outstandingBalance = balanceDue(order);
+  const hadAdvance = hasAdvancePayment(order);
 
   async function submit(event) {
     event.preventDefault();
@@ -770,6 +822,7 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
         {outstandingBalance > 0 && <div className="form-section">
           <h3><CircleDollarSign size={17} /> {t("payments")}</h3>
           <p className="field-hint">{t("completionPaymentHint")}</p>
+          <div className="payment-due-card"><span>{t("remainingDue")}</span><strong>{money(outstandingBalance, language)}</strong></div>
           <fieldset className="field choice-fieldset">
             <legend>{t(hadAdvance ? "remainingPaymentReceived" : "fullPaymentReceived")}</legend>
             <div className="choice-toggle">
@@ -795,10 +848,10 @@ function OrderRow({ order, t, language, onStatus, onFinish, busy }) {
       <td data-label={t("customer")}><div className="table-main">{order.customerName}</div><div className="table-sub">{order.customerPhone}</div></td>
       <td data-label={t("vehicle")}><div className="table-main">{order.vehiclePlate}</div><div className="table-sub">{order.vehicleModel}</div></td>
       <td data-label={t("delivery")}>{localDate(order.deliveryDate)}</td>
-      <td data-label={t("balance")}>{money(order.remainingBalance, language)}</td>
+      <td data-label={t("balance")}>{money(balanceDue(order), language)}</td>
       <td data-label={t("status")}><span className={`status-pill status-${order.status}`}>{statusText}</span></td>
-      <td data-label={t("action")}>{order.status === "received" && <button type="button" className="table-action" disabled={busy} onClick={() => onStatus(order, "in_progress")}>{t("startWork")} <ArrowUpRight size={14} /></button>}
-        {order.status === "in_progress" && <button type="button" className="table-action" disabled={busy} onClick={() => onFinish(order)}>{t("finishOrder")} <Check size={14} /></button>}
+      <td data-label={t("action")}>{order.status === "received" && <button type="button" className="table-action table-action-start" disabled={busy} onClick={() => onStatus(order, "in_progress")}><ArrowUpRight size={14} />{busy ? t("saving") : t("startWork")}</button>}
+        {order.status === "in_progress" && <button type="button" className="table-action table-action-finish" disabled={busy} onClick={() => onFinish(order)}><Check size={14} />{t("finishOrder")}</button>}
         {order.status === "completed" && <span className="done-mark"><Check size={15} /></span>}
       </td>
     </tr>
@@ -885,17 +938,14 @@ function OfficerWorkspace() {
 
   const totals = useMemo(() => ({
     pendingOrders: orders.filter((order) => order.status !== "completed").length,
-    paymentsReceived: orders.reduce(
-      (sum, order) =>
-        sum +
-        Math.max(
-          Number(order.amountReceived || 0),
-          Number(order.advancePayment || 0),
-        ),
-      0,
-    ),
+    paymentsReceived: orders.reduce((sum, order) => sum + collectedFromOrder(order), 0),
     expenses: expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0),
   }), [orders, expenses]);
+  const workflowTotals = useMemo(() => ({
+    received: orders.filter((order) => order.status === "received").length,
+    inProgress: orders.filter((order) => order.status === "in_progress").length,
+    completed: orders.filter((order) => order.status === "completed").length,
+  }), [orders]);
   const netIncome = totals.paymentsReceived - totals.expenses;
 
   const visibleOrders = useMemo(() => {
@@ -952,8 +1002,12 @@ function OfficerWorkspace() {
           </div>
         </header>
         <div className="content-area">
-          {activeTab === "dashboard" && <section className="page-intro">
+          {activeTab === "dashboard" && <section className="page-intro dashboard-intro">
             <div><div className="date-line"><Clock3 size={15} /> {new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", month: "long", day: "numeric" })}</div><h1>{t("welcome")}, {user.name || user.phone}</h1><p>{t("overviewHint")}</p></div>
+            <div className="intro-actions">
+              <button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={17} />{t("newOrder")}</button>
+              <button type="button" className="button button-outline" onClick={() => setModal("expense")}><ReceiptText size={17} />{t("newExpense")}</button>
+            </div>
           </section>}
           {activeTab !== "dashboard" && <section className="page-intro compact-intro">
             <div><div className="date-line"><Sparkles size={15} /> {t("brand")}</div><h1>{pageTitle}</h1><p>{activeTab === "orders" ? t("ordersHint") : t("expenseHint")}</p></div>
@@ -962,26 +1016,31 @@ function OfficerWorkspace() {
           {activeTab === "dashboard" && <section className="stat-grid" aria-label="Financial summary">
             <article className="stat-card stat-pink"><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{t("orderRegister")}</span><ArrowUpRight size={15} /></div></article>
             <article className="stat-card"><div className="stat-icon stat-icon-orange"><Clock3 size={19} /></div><div className="stat-label">{t("pendingOrders")}</div><strong>{totals.pendingOrders}</strong><div className="stat-foot"><span>{t("pendingOrdersFoot")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-green"><CircleDollarSign size={19} /></div><div className="stat-label">{t("netIncome")}</div><strong>{money(netIncome, language)}</strong><div className="stat-foot"><span>{t("netIncomeFoot")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-orange"><ArrowUpRight size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-blue"><CircleDollarSign size={19} /></div><div className="stat-label">{t("paymentsReceived")}</div><strong>{money(totals.paymentsReceived, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-purple"><ReceiptText size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card stat-income"><div className="stat-icon stat-icon-green"><CircleDollarSign size={19} /></div><div className="stat-label">{t("netIncome")}</div><strong>{money(netIncome, language)}</strong><div className="stat-foot"><span>{t("netIncomeFoot")}</span><ArrowUpRight size={15} /></div></article>
           </section>}
           {dataError && <div className="global-error" role="alert"><span>{dataError}</span><button type="button" onClick={loadData}>{t("dataError")}</button></div>}
           {loading && <div className="loading-line"><span /> {t("loadingRecords")}</div>}
-          {activeTab === "dashboard" && <section className="category-grid">
-            <article className="category-card">
-              <div className="category-icon order-category-icon"><ClipboardList size={20} /></div>
-              <span className="panel-overline">{t("categoryOrders")}</span>
-              <strong>{orders.length}</strong>
-              <p>{t("categoryOrdersHint")}</p>
-              <button type="button" className="button button-outline" onClick={() => setActiveTab("orders")}>{t("openOrders")} <ArrowUpRight size={15} /></button>
-            </article>
-            <article className="category-card">
-              <div className="category-icon expense-category-icon"><ReceiptText size={20} /></div>
-              <span className="panel-overline">{t("categoryExpenses")}</span>
-              <strong>{money(totals.expenses, language)}</strong>
-              <p>{t("categoryExpensesHint")}</p>
-              <button type="button" className="button button-outline" onClick={() => setActiveTab("expenses")}>{t("openExpenses")} <ArrowUpRight size={15} /></button>
-            </article>
+          {activeTab === "dashboard" && <section className="overview-grid">
+            <section className="panel recent-orders-panel">
+              <div className="panel-heading">
+                <div><span className="panel-overline">{t("orderRegister")}</span><h2>{t("recentOrders")}</h2></div>
+                <button type="button" className="overview-view-all" onClick={() => setActiveTab("orders")}>{t("viewAllOrders")}<ArrowUpRight size={15} /></button>
+              </div>
+              {orders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>
+                {orders.slice(0, 5).map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}
+              </tbody></table></div> : <div className="overview-empty">{t("noRecentOrders")}</div>}
+            </section>
+            <aside className="overview-queue panel">
+              <div className="panel-heading"><div><span className="panel-overline">{t("ordersHint")}</span><h2>{t("workQueue")}</h2></div><ClipboardList size={19} /></div>
+              <div className="queue-list">
+                <div className="queue-row"><span className="queue-status queue-status-new"><span />{t("receivedOrders")}</span><strong>{workflowTotals.received}</strong></div>
+                <div className="queue-row"><span className="queue-status queue-status-working"><span />{t("workingOrders")}</span><strong>{workflowTotals.inProgress}</strong></div>
+                <div className="queue-row"><span className="queue-status queue-status-done"><span />{t("finishedOrders")}</span><strong>{workflowTotals.completed}</strong></div>
+              </div>
+              <button type="button" className="button button-outline queue-button" onClick={() => setActiveTab("orders")}>{t("openOrders")}<ArrowUpRight size={15} /></button>
+            </aside>
           </section>}
           {activeTab === "orders" && <section className="panel orders-panel">
             <div className="panel-heading"><div><span className="panel-overline">{t("orderRegister")}</span><h2>{t("allOrders")}</h2></div>
@@ -998,7 +1057,7 @@ function OfficerWorkspace() {
       </main>
       {modal === "order" && <OrderModal t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
       {modal === "expense" && <ExpenseModal t={t} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
-      {modal && typeof modal === "object" && modal.type === "finish" && <FinishOrderModal order={modal.order} t={t} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
+      {modal && typeof modal === "object" && modal.type === "finish" && <FinishOrderModal order={modal.order} t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
     </div>
   );
 }

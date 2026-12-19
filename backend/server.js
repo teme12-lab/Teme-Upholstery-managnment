@@ -76,6 +76,10 @@ const orderRoutes = require("./routes/orderRoutes");
 
 app.use("/api/orders", orderRoutes);
 
+/* OFFICER EXPENSES */
+
+app.use("/api/expenses", require("./routes/expenseRoutes"));
+
 /* CUSTOM DESIGN REQUESTS */
 
 app.use(

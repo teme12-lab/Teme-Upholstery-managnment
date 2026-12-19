@@ -1,208 +1,169 @@
-const Order = require("../models/Order");
-
 const multer = require("multer");
-
-const { storage, cloudinary } = require("../config/cloudinary");
-
-const nodemailer = require("nodemailer");
-
-// ================================
-// UPLOAD
-// ================================
+const Order = require("../models/Order");
+const { storage } = require("../config/cloudinary");
 
 const upload = multer({
   storage,
-
   limits: {
-    fileSize: 3 * 1024 * 1024,
+    fileSize: 5 * 1024 * 1024,
+    files: 8,
   },
-
-  fileFilter: (req, file, cb) => {
+  fileFilter: (req, file, callback) => {
     if (!file.mimetype.startsWith("image/")) {
-      return cb(new Error("Only images allowed"));
+      return callback(new Error("Only image files are allowed"));
     }
 
-    cb(null, true);
+    return callback(null, true);
   },
 });
 
-exports.uploadPayment = upload.single("paymentScreenshot");
-
-// ================================
-// EMAIL
-// ================================
-
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-
-  port: 465,
-
-  secure: true,
-
-  auth: {
-    user: process.env.EMAIL_USER,
-
-    pass: process.env.EMAIL_PASS,
-  },
-});
-
-// ================================
-// CREATE ORDER
-// ================================
+exports.uploadOrderPhotos = upload.fields([
+  { name: "vehiclePhotos", maxCount: 8 },
+  { name: "completionPhotos", maxCount: 8 },
+]);
 
 exports.createOrder = async (req, res) => {
   try {
-    let screenshot = "";
+    const {
+      customerName,
+      customerPhone,
+      vehiclePlate,
+      vehicleModel,
+      services,
+      colorPreference,
+      designPreference,
+      totalPrice,
+      advancePayment,
+      deliveryDate,
+      customerProperty,
+    } = req.body;
 
-    if (req.file) {
-      screenshot = req.file.path;
-    }
-
-    const order = await Order.create({
-      customer: JSON.parse(req.body.customer),
-
-      items: JSON.parse(req.body.items),
-
-      measurements: JSON.parse(req.body.measurements),
-
-      payment: {
-        ...JSON.parse(req.body.payment),
-
-        screenshot,
-      },
-
-      total: req.body.total,
-    });
-
-    res.status(201).json({
-      success: true,
-
-      message: "Akberet Collection order received",
-
-      order,
-    });
-
-    // EMAIL BACKGROUND
-
-    setImmediate(async () => {
-      try {
-        await transporter.sendMail({
-          from: `"Akberet Collection" <${process.env.EMAIL_USER}>`,
-
-          to: process.env.ADMIN_EMAIL,
-
-          subject: `💎 New Custom Fashion Order - ${order.customer.name}`,
-
-          html: `
-
-<h1>
-💎 New Akberet Collection Order
-</h1>
-
-
-<h2>
-Customer
-</h2>
-
-
-<p>
-Name:
-${order.customer.name}
-</p>
-
-
-<p>
-Phone:
-${order.customer.phone}
-</p>
-
-
-
-<h2>
-Total
-</h2>
-
-
-<h1>
-${order.total} ETB
-</h1>
-
-
-
-<a href="${screenshot}">
-Payment Screenshot
-</a>
-
-
-`,
-        });
-      } catch (err) {
-        console.log("Email failed", err.message);
-      }
-    });
-  } catch (error) {
-    console.log(error);
-
-    res.status(500).json({
-      success: false,
-
-      message: error.message,
-    });
-  }
-};
-
-// ================================
-// GET ORDERS
-// ================================
-
-exports.getOrders = async (req, res) => {
-  try {
-    const orders = await Order.find().sort({
-      createdAt: -1,
-    });
-
-    res.json(orders);
-  } catch (error) {
-    res.status(500).json({
-      message: error.message,
-    });
-  }
-};
-
-// ================================
-// DELETE ORDER
-// ================================
-
-exports.deleteOrder = async (req, res) => {
-  try {
-    const order = await Order.findById(req.params.id);
-
-    if (!order) {
-      return res.status(404).json({
-        message: "Order not found",
+    let parsedServices;
+    try {
+      parsedServices = JSON.parse(services);
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        message: "Select at least one requested service",
       });
     }
 
-    if (order.payment.screenshot) {
-      const publicId = order.payment.screenshot.split("/").pop().split(".")[0];
+    const photos = (req.files && req.files.vehiclePhotos) || [];
+    const total = Number(totalPrice);
+    const advance = Number(advancePayment);
 
-      try {
-        await cloudinary.uploader.destroy(publicId);
-      } catch (e) {}
+    if (
+      !customerName ||
+      !customerPhone ||
+      !vehiclePlate ||
+      !vehicleModel ||
+      !colorPreference ||
+      !deliveryDate ||
+      !Array.isArray(parsedServices) ||
+      parsedServices.length === 0 ||
+      photos.length === 0 ||
+      !Number.isFinite(total) ||
+      !Number.isFinite(advance) ||
+      total < 0 ||
+      advance < 0 ||
+      advance > total ||
+      Number.isNaN(new Date(deliveryDate).getTime())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Complete the required fields and add a vehicle photo",
+      });
     }
 
-    await Order.deleteOne({
-      _id: req.params.id,
+    const order = await Order.create({
+      customerName,
+      customerPhone,
+      vehiclePlate,
+      vehicleModel,
+      services: parsedServices,
+      colorPreference,
+      designPreference,
+      totalPrice: total,
+      advancePayment: advance,
+      remainingBalance: total - advance,
+      deliveryDate,
+      customerProperty,
+      beforePhotos: photos.map((photo) => photo.path),
+      receivedBy: req.user._id,
     });
 
-    res.json({
-      success: true,
-
-      message: "Order deleted",
-    });
+    return res.status(201).json({ success: true, order });
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
+    console.error("Create vehicle order failed:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to save this order",
+    });
+  }
+};
+
+exports.getOrders = async (req, res) => {
+  try {
+    const filter = req.user.role === "admin" ? {} : { receivedBy: req.user._id };
+    const orders = await Order.find(filter).sort({ createdAt: -1 });
+    return res.json({ success: true, orders });
+  } catch (error) {
+    console.error("Load vehicle orders failed:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load orders",
+    });
+  }
+};
+
+exports.updateOrderStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!["in_progress", "completed"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a valid order status",
+      });
+    }
+
+    const filter = { _id: req.params.id };
+    if (req.user.role !== "admin") filter.receivedBy = req.user._id;
+
+    const order = await Order.findOne(filter);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+    if (order.status === "completed") {
+      return res.status(400).json({
+        success: false,
+        message: "A completed order cannot be changed",
+      });
+    }
+
+    const photos = (req.files && req.files.completionPhotos) || [];
+    if (status === "completed" && photos.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Add at least one completion photo before finishing the order",
+      });
+    }
+
+    if (photos.length) {
+      order.completionPhotos.push(...photos.map((photo) => photo.path));
+    }
+    order.status = status;
+    if (status === "completed") order.completedAt = new Date();
+    await order.save();
+
+    return res.json({ success: true, order });
+  } catch (error) {
+    console.error("Update vehicle order failed:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update this order",
     });
   }
 };

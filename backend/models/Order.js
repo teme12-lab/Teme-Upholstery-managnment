@@ -2,86 +2,33 @@ const mongoose = require("mongoose");
 
 const OrderSchema = new mongoose.Schema(
   {
-    customer: {
-      name: {
-        type: String,
-        required: true,
-      },
-
-      phone: {
-        type: String,
-        required: true,
-      },
-
-      address: {
-        type: String,
-        required: true,
-      },
-    },
-
-    items: [
-      {
-        title: String,
-
-        image: String,
-
-        price: String,
-
-        quantity: {
-          type: Number,
-          default: 1,
-        },
-      },
-    ],
-
-    measurements: {
-      shoulder: String,
-
-      sleeve: String,
-
-      bust: String,
-
-      waist: String,
-
-      hips: String,
-
-      gownLength: String,
-
-      waistHem: String,
-    },
-
-    payment: {
-      method: String,
-
-      number: String,
-
-      accountName: String,
-
-      amount: Number,
-
-      screenshot: String,
-    },
-
-    total: {
-      type: Number,
-      required: true,
-    },
-
+    customerName: { type: String, required: true, trim: true },
+    customerPhone: { type: String, required: true, trim: true },
+    vehiclePlate: { type: String, required: true, trim: true },
+    vehicleModel: { type: String, required: true, trim: true },
+    services: { type: [String], required: true },
+    colorPreference: { type: String, required: true, trim: true },
+    designPreference: { type: String, trim: true, default: "" },
+    totalPrice: { type: Number, required: true, min: 0 },
+    advancePayment: { type: Number, required: true, min: 0 },
+    remainingBalance: { type: Number, required: true, min: 0 },
+    deliveryDate: { type: Date, required: true },
+    customerProperty: { type: String, trim: true, default: "" },
+    beforePhotos: { type: [String], required: true },
+    completionPhotos: { type: [String], default: [] },
     status: {
       type: String,
-
-      default: "Pending",
+      enum: ["received", "in_progress", "completed"],
+      default: "received",
     },
-
-    createdAt: {
-      type: Date,
-      default: Date.now,
+    completedAt: { type: Date },
+    receivedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
     },
   },
-
-  {
-    timestamps: true,
-  },
+  { timestamps: true },
 );
 
 module.exports = mongoose.model("Order", OrderSchema);

@@ -19,54 +19,77 @@ router.get("/test", (req, res) => {
 ========================= */
 router.post("/register", async (req, res) => {
   try {
-    const { username, password, adminKey } = req.body;
+    const { phone, password, adminKey } = req.body;
+    const normalizedPhone = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
 
-    // validation
-    if (!username || !password || !adminKey) {
+    if (!normalizedPhone || !password || !adminKey) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
       });
     }
 
-    // admin key check
-    if (adminKey !== process.env.ADMIN_SECRET_KEY) {
-      return res.status(403).json({
+    if (!/^\+?\d{7,15}$/.test(normalizedPhone)) {
+      return res.status(400).json({
         success: false,
-        message: "Unauthorized admin creation",
+        message: "Enter a valid phone number",
       });
     }
 
-    // check existing user
-    const exists = await User.findOne({ username: username.trim() });
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters",
+      });
+    }
+
+    if (!process.env.ADMIN_SECRET_KEY) {
+      return res.status(503).json({
+        success: false,
+        message: "Officer registration is not configured",
+      });
+    }
+
+    if (adminKey !== process.env.ADMIN_SECRET_KEY) {
+      return res.status(403).json({
+        success: false,
+        message: "Invalid registration secret",
+      });
+    }
+
+    const exists = await User.findOne({
+      $or: [{ phone: normalizedPhone }, { username: normalizedPhone }],
+    });
 
     if (exists) {
       return res.status(400).json({
         success: false,
-        message: "User already exists",
+        message: "An account with this phone number already exists",
       });
     }
 
-    // create user (NO HASHING HERE — model handles it)
     const newUser = await User.create({
-      username: username.trim(),
+      username: normalizedPhone,
+      phone: normalizedPhone,
       password,
-      role: "admin",
+      role: "officer",
     });
 
-    // generate token
     const token = jwt.sign(
       { id: newUser._id, role: newUser.role },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" },
+      { expiresIn: "7d" },
     );
 
     return res.status(201).json({
       success: true,
-      message: "Admin created successfully",
+      message: "Officer account created successfully",
       token,
-      username: newUser.username,
-      role: newUser.role,
+      user: {
+        id: newUser._id,
+        phone: newUser.phone,
+        role: newUser.role,
+      },
     });
   } catch (err) {
     console.error("❌ REGISTER ERROR:", err);
@@ -83,19 +106,18 @@ router.post("/register", async (req, res) => {
 ========================= */
 router.post("/login", async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { phone, password } = req.body;
+    const loginId = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
 
-    // validation
-    if (!username || !password) {
+    if (!loginId || !password) {
       return res.status(400).json({
         success: false,
-        message: "Username and password are required",
+        message: "Phone number and password are required",
       });
     }
 
-    // find user
     const user = await User.findOne({
-      username: username.trim(),
+      $or: [{ phone: loginId }, { username: loginId }],
     });
 
     if (!user) {
@@ -105,7 +127,6 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    // ✅ USE MODEL METHOD (FIX)
     const isMatch = await user.comparePassword(password);
 
     if (!isMatch) {
@@ -119,15 +140,18 @@ router.post("/login", async (req, res) => {
     const token = jwt.sign(
       { id: user._id, role: user.role },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" },
+      { expiresIn: "7d" },
     );
 
     return res.status(200).json({
       success: true,
       message: "Login successful",
       token,
-      username: user.username,
-      role: user.role,
+      user: {
+        id: user._id,
+        phone: user.phone || user.username,
+        role: user.role,
+      },
     });
   } catch (err) {
     console.error("❌ LOGIN ERROR:", err);

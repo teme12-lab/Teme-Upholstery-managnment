@@ -10,3 +10,5 @@ Bilingual (English and Amharic) order and expense workspace for Teme Upholstery 
 4. Create an officer account with a name, phone number, password, and the shared admin registration secret.
 
 Each officer sees their own orders and expenses. Records retain the officer who created them, and admin-role accounts can access all records.
+
+The overview's net income is recorded payments received (advance and final payments) minus recorded expenses. Officers choose cash or bank transfer for each payment; unpaid balances remain outstanding when finishing an order.

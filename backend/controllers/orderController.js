@@ -33,7 +33,9 @@ exports.createOrder = async (req, res) => {
       colorPreference,
       designPreference,
       totalPrice,
+      advanceAccepted,
       advancePayment,
+      advancePaymentMethod,
       deliveryDate,
       customerProperties,
     } = req.body;
@@ -74,7 +76,13 @@ exports.createOrder = async (req, res) => {
 
     const photos = (req.files && req.files.vehiclePhotos) || [];
     const total = Number(totalPrice);
-    const advance = Number(advancePayment);
+    const advance = Number(advancePayment || 0);
+    const hasAdvance = advanceAccepted === "true" || advanceAccepted === true;
+    const validAdvanceFlag =
+      advanceAccepted === "true" ||
+      advanceAccepted === "false" ||
+      typeof advanceAccepted === "boolean";
+    const validPaymentMethod = ["cash", "bank_transfer"].includes(advancePaymentMethod);
 
     if (
       !customerName ||
@@ -86,11 +94,14 @@ exports.createOrder = async (req, res) => {
       !Array.isArray(parsedServices) ||
       parsedServices.length === 0 ||
       photos.length === 0 ||
+      !validAdvanceFlag ||
       !Number.isFinite(total) ||
       !Number.isFinite(advance) ||
-      total < 0 ||
+      total <= 0 ||
       advance < 0 ||
       advance > total ||
+      (hasAdvance && (advance <= 0 || !validPaymentMethod)) ||
+      (!hasAdvance && advance !== 0) ||
       Number.isNaN(new Date(deliveryDate).getTime())
     ) {
       return res.status(400).json({
@@ -108,8 +119,14 @@ exports.createOrder = async (req, res) => {
       colorPreference,
       designPreference,
       totalPrice: total,
-      advancePayment: advance,
-      remainingBalance: total - advance,
+      advanceAccepted: hasAdvance,
+      advancePayment: hasAdvance ? advance : 0,
+      advancePaymentMethod: hasAdvance ? advancePaymentMethod : "",
+      amountReceived: hasAdvance ? advance : 0,
+      paymentHistory: hasAdvance
+        ? [{ kind: "advance", amount: advance, method: advancePaymentMethod }]
+        : [],
+      remainingBalance: total - (hasAdvance ? advance : 0),
       deliveryDate,
       customerProperty: parsedProperties.join("\n"),
       customerProperties: parsedProperties,
@@ -143,7 +160,7 @@ exports.getOrders = async (req, res) => {
 
 exports.updateOrderStatus = async (req, res) => {
   try {
-    const { status } = req.body;
+    const { status, paymentReceived, paymentMethod, customerComment } = req.body;
     if (!["in_progress", "completed"].includes(status)) {
       return res.status(400).json({
         success: false,
@@ -174,6 +191,53 @@ exports.updateOrderStatus = async (req, res) => {
         success: false,
         message: "Add at least one completion photo before finishing the order",
       });
+    }
+
+    if (status === "completed") {
+      if (paymentReceived !== "true" && paymentReceived !== "false") {
+        return res.status(400).json({
+          success: false,
+          message: "Specify whether the outstanding payment was received",
+        });
+      }
+
+      if (
+        typeof customerComment !== "string" ||
+        customerComment.trim().length > 1000
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Customer comment must be 1000 characters or fewer",
+        });
+      }
+
+      const due = Number(order.remainingBalance || 0);
+      if (paymentReceived === "true" && due > 0) {
+        if (!["cash", "bank_transfer"].includes(paymentMethod)) {
+          return res.status(400).json({
+            success: false,
+            message: "Choose how the outstanding payment was received",
+          });
+        }
+
+        const previousPayments = (order.paymentHistory || []).reduce(
+          (sum, payment) => sum + Number(payment.amount || 0),
+          0,
+        );
+        const previouslyReceived =
+          previousPayments || Number(order.advancePayment || 0);
+        order.paymentHistory.push({
+          kind: "final",
+          amount: due,
+          method: paymentMethod,
+        });
+        order.amountReceived = previouslyReceived + due;
+        order.remainingBalance = 0;
+        order.finalPaymentReceived = true;
+        order.finalPaymentMethod = paymentMethod;
+      }
+
+      order.customerComment = customerComment.trim();
     }
 
     if (photos.length) {

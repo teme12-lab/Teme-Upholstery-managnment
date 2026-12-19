@@ -1,6 +1,5 @@
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownLeft,
   ArrowUpRight,
   Camera,
   CarFront,
@@ -57,8 +56,10 @@ const TEXT = {
     overview: "Workshop overview",
     overviewHint: "Here’s what’s happening with your upholstery orders.",
     totalOrders: "Total orders",
-    agreedValue: "Agreed order value",
-    advances: "Advance collected",
+    pendingOrders: "Pending orders",
+    pendingOrdersFoot: "waiting to be finished",
+    netIncome: "Net income",
+    netIncomeFoot: "money received minus expenses",
     expensesTotal: "Expenses recorded",
     recentOrders: "Recent orders",
     allOrders: "All orders",
@@ -105,6 +106,13 @@ const TEXT = {
     payments: "Order & payment information",
     totalPrice: "Total agreed price (Birr)",
     advance: "Advance payment (Birr)",
+    advanceQuestion: "Was an advance payment received?",
+    paymentMethod: "Payment method",
+    selectPaymentMethod: "Select payment method",
+    yes: "Yes",
+    no: "No",
+    cash: "Cash",
+    bankTransfer: "Bank transfer",
     deliveryDate: "Delivery date",
     today: "Today",
     tomorrow: "Tomorrow",
@@ -131,9 +139,16 @@ const TEXT = {
     finishHint: "Add clear photos of the completed upholstery before marking it finished.",
     finishedPhotos: "Finished vehicle photos",
     finishConfirm: "Complete order",
+    fullPaymentReceived: "Was the full payment received?",
+    remainingPaymentReceived: "Was the remaining balance paid?",
+    completionPaymentHint: "Record the payment status before finishing this order.",
+    customerComment: "Customer comment",
+    customerCommentPlaceholder: "Add the customer's feedback or handover notes...",
     serviceRequired: "Choose at least one service.",
     photoRequired: "Please add at least one photo.",
     amountError: "Advance payment cannot be greater than the total price.",
+    advanceRequired: "Enter the advance amount and payment method, or choose No.",
+    paymentMethodRequired: "Select how the payment was received.",
     dataError: "Could not load your records. Please try again.",
     search: "Search orders...",
     registration: "Create officer account",
@@ -189,8 +204,10 @@ const TEXT = {
     overview: "የስራ ቦታ አጠቃላይ እይታ",
     overviewHint: "የአፕሆልስተሪ ትዕዛዞችዎ ሁኔታ ይህን ይመስላል።",
     totalOrders: "ጠቅላላ ትዕዛዞች",
-    agreedValue: "የተስማሙበት ዋጋ",
-    advances: "የተቀበለ ቅድመ ክፍያ",
+    pendingOrders: "ያልተጠናቀቁ ትዕዛዞች",
+    pendingOrdersFoot: "ለመጠናቀቅ በመጠባበቅ ላይ",
+    netIncome: "የተጣራ ገቢ",
+    netIncomeFoot: "የተቀበለ ገንዘብ ከወጪ በኋላ",
     expensesTotal: "ጠቅላላ ወጪ",
     recentOrders: "የቅርብ ጊዜ ትዕዛዞች",
     allOrders: "ሁሉም ትዕዛዞች",
@@ -237,6 +254,13 @@ const TEXT = {
     payments: "የትዕዛዝ እና ክፍያ መረጃ",
     totalPrice: "ጠቅላላ የተስማሙበት ዋጋ (ብር)",
     advance: "ቅድመ ክፍያ (ብር)",
+    advanceQuestion: "ቅድመ ክፍያ ተቀብለዋል?",
+    paymentMethod: "የክፍያ ዘዴ",
+    selectPaymentMethod: "የክፍያ ዘዴ ይምረጡ",
+    yes: "አዎ",
+    no: "አይ",
+    cash: "በጥሬ ገንዘብ",
+    bankTransfer: "በባንክ ዝውውር",
     deliveryDate: "የማስረከቢያ ቀን",
     today: "ዛሬ",
     tomorrow: "ነገ",
@@ -263,9 +287,16 @@ const TEXT = {
     finishHint: "ትዕዛዙን እንደተጠናቀቀ ከማድረግዎ በፊት የተጠናቀቀውን ስራ ፎቶ ያክሉ።",
     finishedPhotos: "የተጠናቀቀ ስራ ፎቶዎች",
     finishConfirm: "ትዕዛዝ አጠናቅቅ",
+    fullPaymentReceived: "ሙሉ ክፍያ ተቀብለዋል?",
+    remainingPaymentReceived: "ቀሪ ሂሳቡ ተከፍሏል?",
+    completionPaymentHint: "ትዕዛዙን ከመጨረስዎ በፊት የክፍያ ሁኔታውን ይመዝግቡ።",
+    customerComment: "የደንበኛ አስተያየት",
+    customerCommentPlaceholder: "የደንበኛውን አስተያየት ወይም የማስረከቢያ ማስታወሻ ያስገቡ...",
     serviceRequired: "ቢያንስ አንድ አገልግሎት ይምረጡ።",
     photoRequired: "እባክዎ ቢያንስ አንድ ፎቶ ያክሉ።",
     amountError: "ቅድመ ክፍያው ከጠቅላላ ዋጋው መብለጥ የለበትም።",
+    advanceRequired: "የቅድመ ክፍያ መጠኑንና ዘዴውን ያስገቡ ወይም አይ ይምረጡ።",
+    paymentMethodRequired: "ክፍያው በምን ዘዴ እንደተቀበሉ ይምረጡ።",
     dataError: "መረጃዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።",
     search: "ትዕዛዞችን ፈልግ...",
     registration: "የሰራተኛ መለያ ይፍጠሩ",
@@ -496,6 +527,7 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
   const [properties, setProperties] = useState([""]);
   const [services, setServices] = useState([]);
+  const [advanceAccepted, setAdvanceAccepted] = useState(false);
   const [deliveryDate, setDeliveryDate] = useState(TODAY());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -519,7 +551,15 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
       return;
     }
     const total = Number(form.get("totalPrice"));
-    const advance = Number(form.get("advancePayment"));
+    const advance = advanceAccepted ? Number(form.get("advancePayment")) : 0;
+    const advanceMethod = form.get("advancePaymentMethod");
+    if (
+      advanceAccepted &&
+      (!Number.isFinite(advance) || advance <= 0 || !advanceMethod)
+    ) {
+      setError(t("advanceRequired"));
+      return;
+    }
     if (advance > total) {
       setError(t("amountError"));
       return;
@@ -534,8 +574,10 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
       "colorPreference",
       "designPreference",
       "totalPrice",
-      "advancePayment",
     ].forEach((key) => body.append(key, String(form.get(key) || "")));
+    body.append("advanceAccepted", String(advanceAccepted));
+    body.append("advancePayment", String(advance));
+    body.append("advancePaymentMethod", advanceAccepted ? String(advanceMethod) : "");
     body.append("services", JSON.stringify(services));
     body.append("customerProperties", JSON.stringify(properties.map((property) => property.trim()).filter(Boolean)));
     body.append("deliveryDate", deliveryDate);
@@ -588,9 +630,19 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
         </div>
         <div className="form-section">
           <h3><CircleDollarSign size={17} /> {t("payments")}</h3>
-          <div className="form-grid three-col">
+          <div className="form-grid">
             <label className="field">{t("totalPrice")}<input name="totalPrice" type="number" min="0" step="0.01" required /></label>
-            <label className="field">{t("advance")}<input name="advancePayment" type="number" min="0" step="0.01" defaultValue="0" required /></label>
+            <fieldset className="field choice-fieldset">
+              <legend>{t("advanceQuestion")}</legend>
+              <div className="choice-toggle">
+                <label className={advanceAccepted ? "chosen" : ""}><input type="radio" name="advanceAccepted" value="true" checked={advanceAccepted} onChange={() => setAdvanceAccepted(true)} />{t("yes")}</label>
+                <label className={!advanceAccepted ? "chosen" : ""}><input type="radio" name="advanceAccepted" value="false" checked={!advanceAccepted} onChange={() => setAdvanceAccepted(false)} />{t("no")}</label>
+              </div>
+            </fieldset>
+            {advanceAccepted && <>
+              <label className="field">{t("advance")}<input name="advancePayment" type="number" min="0.01" step="0.01" required /></label>
+              <label className="field">{t("paymentMethod")}<select name="advancePaymentMethod" defaultValue="" required><option value="" disabled>{t("selectPaymentMethod")}</option><option value="cash">{t("cash")}</option><option value="bank_transfer">{t("bankTransfer")}</option></select></label>
+            </>}
             <div className="field"><span className="field-label">{t("deliveryDate")}</span>
               <div className="date-shortcuts">
                 <button type="button" className={deliveryDate === TODAY() ? "chosen" : ""} onClick={() => setDeliveryDate(TODAY())}>{t("today")}</button>
@@ -658,8 +710,12 @@ function ExpenseModal({ t, token, onClose, onSaved }) {
 
 function FinishOrderModal({ order, t, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
+  const [paymentReceived, setPaymentReceived] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const outstandingBalance = Number(order.remainingBalance || 0);
+  const hadAdvance = Boolean(order.advanceAccepted || Number(order.advancePayment || 0) > 0);
 
   async function submit(event) {
     event.preventDefault();
@@ -669,6 +725,9 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
     }
     const body = new FormData();
     body.append("status", "completed");
+    body.append("paymentReceived", String(paymentReceived));
+    body.append("paymentMethod", paymentMethod);
+    body.append("customerComment", String(new FormData(event.currentTarget).get("customerComment") || ""));
     photos.forEach((photo) => body.append("completionPhotos", photo));
     setSaving(true);
     setError("");
@@ -686,7 +745,20 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
     <Modal title={t("finishTitle")} hint={t("finishHint")} onClose={onClose}>
       <form className="modal-form" onSubmit={submit}>
         <div className="order-mini"><strong>{order.customerName}</strong><span>{order.vehiclePlate} · {order.vehicleModel}</span></div>
+        {outstandingBalance > 0 && <div className="form-section">
+          <h3><CircleDollarSign size={17} /> {t("payments")}</h3>
+          <p className="field-hint">{t("completionPaymentHint")}</p>
+          <fieldset className="field choice-fieldset">
+            <legend>{t(hadAdvance ? "remainingPaymentReceived" : "fullPaymentReceived")}</legend>
+            <div className="choice-toggle">
+              <label className={paymentReceived ? "chosen" : ""}><input type="radio" name="paymentReceived" value="true" checked={paymentReceived} onChange={() => setPaymentReceived(true)} />{t("yes")}</label>
+              <label className={!paymentReceived ? "chosen" : ""}><input type="radio" name="paymentReceived" value="false" checked={!paymentReceived} onChange={() => { setPaymentReceived(false); setPaymentMethod(""); }} />{t("no")}</label>
+            </div>
+          </fieldset>
+          {paymentReceived && <label className="field">{t("paymentMethod")}<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} required><option value="" disabled>{t("selectPaymentMethod")}</option><option value="cash">{t("cash")}</option><option value="bank_transfer">{t("bankTransfer")}</option></select></label>}
+        </div>}
         <PhotoPicker name="completionPhotos" label={t("finishedPhotos")} files={photos} setFiles={setPhotos} t={t} required />
+        <label className="field">{t("customerComment")}<textarea name="customerComment" rows="3" maxLength={1000} placeholder={t("customerCommentPlaceholder")} /></label>
         {error && <div className="form-error" role="alert">{error}</div>}
         <div className="modal-actions"><button type="button" className="button button-quiet" onClick={onClose}>{t("cancel")}</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? t("saving") : t("finishConfirm")}</button></div>
       </form>
@@ -790,11 +862,19 @@ function App() {
   }
 
   const totals = useMemo(() => ({
-    agreed: orders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0),
-    advances: orders.reduce((sum, order) => sum + Number(order.advancePayment || 0), 0),
-    remaining: orders.reduce((sum, order) => sum + Number(order.remainingBalance || 0), 0),
+    pendingOrders: orders.filter((order) => order.status !== "completed").length,
+    paymentsReceived: orders.reduce(
+      (sum, order) =>
+        sum +
+        Math.max(
+          Number(order.amountReceived || 0),
+          Number(order.advancePayment || 0),
+        ),
+      0,
+    ),
     expenses: expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0),
   }), [orders, expenses]);
+  const netIncome = totals.paymentsReceived - totals.expenses;
 
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -838,7 +918,6 @@ function App() {
       </nav>
       <main className="main-panel">
         <header className="topbar">
-          <button type="button" className="icon-button menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={21} /></button>
           <img className="topbar-logo" src="/logo.png" alt="Teme Upholstery" />
           <div className="crumb"><span>{t("brand")}</span><span className="crumb-slash">/</span><strong>{pageTitle}</strong></div>
           <div className="topbar-actions">
@@ -847,7 +926,7 @@ function App() {
               <button type="button" className={language === "am" ? "selected" : ""} onClick={() => setLanguage("am")}>አማ</button>
             </div>
             <div className="top-user"><span className="top-user-dot" /><span>{user.phone}</span></div>
-            <button type="button" className="icon-button top-signout" onClick={signOut} aria-label={t("logout")}><LogOut size={18} /></button>
+            <button type="button" className="icon-button menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={21} /></button>
           </div>
         </header>
         <div className="content-area">
@@ -859,9 +938,9 @@ function App() {
             <div className="intro-actions">{activeTab === "orders" ? <button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={18} />{t("newOrder")}</button> : <button type="button" className="button button-primary" onClick={() => setModal("expense")}><Plus size={18} />{t("newExpense")}</button>}</div>
           </section>}
           {activeTab === "dashboard" && <section className="stat-grid" aria-label="Financial summary">
-            <article className="stat-card stat-pink"><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{orders.filter((order) => order.status !== "completed").length} {t("active")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-purple"><CircleDollarSign size={19} /></div><div className="stat-label">{t("agreedValue")}</div><strong>{money(totals.agreed, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-green"><ArrowDownLeft size={19} /></div><div className="stat-label">{t("advances")}</div><strong>{money(totals.advances, language)}</strong><div className="stat-foot"><span>{t("balance")}: {money(totals.remaining, language)}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card stat-pink"><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{t("orderRegister")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-orange"><Clock3 size={19} /></div><div className="stat-label">{t("pendingOrders")}</div><strong>{totals.pendingOrders}</strong><div className="stat-foot"><span>{t("pendingOrdersFoot")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-green"><CircleDollarSign size={19} /></div><div className="stat-label">{t("netIncome")}</div><strong>{money(netIncome, language)}</strong><div className="stat-foot"><span>{t("netIncomeFoot")}</span><ArrowUpRight size={15} /></div></article>
             <article className="stat-card"><div className="stat-icon stat-icon-orange"><ArrowUpRight size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
           </section>}
           {dataError && <div className="global-error" role="alert"><span>{dataError}</span><button type="button" onClick={loadData}>{t("dataError")}</button></div>}

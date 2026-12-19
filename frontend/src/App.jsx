@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   Sparkles,
   UserRound,
-  UsersRound,
   X,
 } from "lucide-react";
 
@@ -65,6 +64,13 @@ const TEXT = {
     allOrders: "All orders",
     recentExpenses: "Recent expenses",
     viewExpenses: "View expenses",
+    ordersHint: "Register vehicles, follow work progress and check delivery dates.",
+    categoryOrders: "Vehicle orders",
+    categoryOrdersHint: "Customer information, upholstery services, photos and payments.",
+    categoryExpenses: "Workshop expenses",
+    categoryExpensesHint: "Record spending with its reason, date and amount.",
+    openOrders: "Open orders",
+    openExpenses: "Open expenses",
     customer: "Customer",
     vehicle: "Vehicle",
     delivery: "Delivery",
@@ -104,10 +110,15 @@ const TEXT = {
     tomorrow: "Tomorrow",
     property: "Customer property inside the vehicle",
     propertyHint: "List any belongings found inside the vehicle before accepting it.",
+    propertyItem: "Property inside the vehicle",
+    addProperty: "Add another property",
+    removeProperty: "Remove property",
     beforePhotos: "Vehicle photos before acceptance",
     photoWarning: "Take at least one clear photo before accepting the vehicle.",
-    choosePhotos: "Choose photos",
+    choosePhotos: "Take a photo",
     selectedPhotos: "photos selected",
+    photoLimit: "Photo limit reached (8)",
+    removePhoto: "Remove photo",
     cancel: "Cancel",
     saveOrder: "Save order",
     saving: "Saving...",
@@ -126,6 +137,7 @@ const TEXT = {
     dataError: "Could not load your records. Please try again.",
     search: "Search orders...",
     registration: "Create officer account",
+    fullName: "Officer name",
     login: "Officer sign in",
     registerIntro: "Register with your phone number and the workshop admin secret.",
     loginIntro: "Sign in to manage your vehicle orders and expenses.",
@@ -141,6 +153,17 @@ const TEXT = {
     authError: "We could not verify your account. Check your details and try again.",
     accountNote: "Officer accounts require the shared admin secret.",
     officer: "Order officer",
+    authEyebrow: "Built for the workshop",
+    authHeadlineFirst: "Every vehicle,",
+    authHeadlineSecond: "beautifully finished.",
+    authDescription: "Keep customer details, craftsmanship, delivery dates and workshop spending together in one place.",
+    authSecure: "Secure access for registered order officers",
+    recordPrivacy: "Officer records are securely linked to your account",
+    loadingRecords: "Loading records...",
+    workspace: "WORKSPACE",
+    orderRegister: "ORDER REGISTER",
+    costTracker: "COST TRACKER",
+    active: "active",
     birr: "Birr",
     serviceList: [
       "Dashboard Upholstery",
@@ -153,7 +176,7 @@ const TEXT = {
     ],
   },
   am: {
-    brand: "ጤሜ አፕሆልስተሪ",
+    brand: "ተሜ አፕሆልስተሪ",
     subtitle: "የትዕዛዝ አስተዳደር",
     dashboard: "አጠቃላይ እይታ",
     orders: "ትዕዛዞች",
@@ -173,6 +196,13 @@ const TEXT = {
     allOrders: "ሁሉም ትዕዛዞች",
     recentExpenses: "የቅርብ ጊዜ ወጪዎች",
     viewExpenses: "ወጪዎችን ይመልከቱ",
+    ordersHint: "ተሽከርካሪዎችን ይመዝግቡ፣ የስራ ሂደትን እና የማስረከቢያ ቀንን ይከታተሉ።",
+    categoryOrders: "የተሽከርካሪ ትዕዛዞች",
+    categoryOrdersHint: "የደንበኛ መረጃ፣ የአፕሆልስተሪ አገልግሎት፣ ፎቶዎች እና ክፍያዎች።",
+    categoryExpenses: "የስራ ቦታ ወጪዎች",
+    categoryExpensesHint: "ወጪዎችን ከምክንያት፣ ቀን እና መጠን ጋር ይመዝግቡ።",
+    openOrders: "ትዕዛዞችን ክፈት",
+    openExpenses: "ወጪዎችን ክፈት",
     customer: "ደንበኛ",
     vehicle: "ተሽከርካሪ",
     delivery: "የማስረከቢያ ቀን",
@@ -212,10 +242,15 @@ const TEXT = {
     tomorrow: "ነገ",
     property: "በተሽከርካሪው ውስጥ የተገኘ ንብረት",
     propertyHint: "ተሽከርካሪውን ከመቀበልዎ በፊት ውስጡ የተገኙ እቃዎችን ይዘርዝሩ።",
+    propertyItem: "በተሽከርካሪው ውስጥ የተገኘ ንብረት",
+    addProperty: "ሌላ ንብረት ጨምር",
+    removeProperty: "ንብረቱን አስወግድ",
     beforePhotos: "ከመቀበልዎ በፊት የተነሱ ፎቶዎች",
     photoWarning: "ተሽከርካሪውን ከመቀበልዎ በፊት ቢያንስ አንድ ግልጽ ፎቶ ያንሱ።",
-    choosePhotos: "ፎቶዎችን ይምረጡ",
+    choosePhotos: "ፎቶ ያንሱ",
     selectedPhotos: "ፎቶዎች ተመርጠዋል",
+    photoLimit: "የፎቶ ገደቡ ደርሷል (8)",
+    removePhoto: "ፎቶውን አስወግድ",
     cancel: "ይቅር",
     saveOrder: "ትዕዛዝ መዝግብ",
     saving: "በመመዝገብ ላይ...",
@@ -234,6 +269,7 @@ const TEXT = {
     dataError: "መረጃዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።",
     search: "ትዕዛዞችን ፈልግ...",
     registration: "የሰራተኛ መለያ ይፍጠሩ",
+    fullName: "የሰራተኛ ሙሉ ስም",
     login: "የሰራተኛ መግቢያ",
     registerIntro: "በስልክ ቁጥርዎ እና በአስተዳዳሪው ሚስጥር ይመዝገቡ።",
     loginIntro: "የተሽከርካሪ ትዕዛዞችዎን እና ወጪዎችዎን ለማስተዳደር ይግቡ።",
@@ -249,6 +285,17 @@ const TEXT = {
     authError: "መለያውን ማረጋገጥ አልተቻለም። መረጃዎን ይፈትሹ።",
     accountNote: "የሰራተኛ መለያ ለመፍጠር የአስተዳዳሪ ሚስጥር ያስፈልጋል።",
     officer: "የትዕዛዝ ሰራተኛ",
+    authEyebrow: "ለአውደ ጥናቱ የተዘጋጀ",
+    authHeadlineFirst: "እያንዳንዱ መኪና፣",
+    authHeadlineSecond: "በጥራት ይጠናቀቃል።",
+    authDescription: "የደንበኛ መረጃ፣ የስራ ጥራት፣ የማስረከቢያ ቀን እና ወጪዎችን በአንድ ቦታ ይከታተሉ።",
+    authSecure: "ለተመዘገቡ የትዕዛዝ ሰራተኞች የተጠበቀ መግቢያ",
+    recordPrivacy: "የሰራተኛ መዝገቦች ከመለያዎ ጋር በደህና ተያይዘዋል",
+    loadingRecords: "መረጃዎች በመጫን ላይ...",
+    workspace: "የስራ ቦታ",
+    orderRegister: "የትዕዛዝ መዝገብ",
+    costTracker: "የወጪ መከታተያ",
+    active: "ንቁ",
     birr: "ብር",
     serviceList: [
       "ዳሽቦርድ አፕሆልስተሪ",
@@ -279,13 +326,16 @@ async function request(path, { token, ...options } = {}) {
   return result;
 }
 
-function money(value) {
-  return `${Number(value || 0).toLocaleString("en-US")} Birr`;
+function money(value, language = "en") {
+  const locale = language === "am" ? "am-ET" : "en-US";
+  const currency = language === "am" ? "ብር" : "Birr";
+  return `${Number(value || 0).toLocaleString(locale)} ${currency}`;
 }
 
 function localDate(value) {
   if (!value) return "—";
-  return new Date(value).toLocaleDateString(undefined, {
+  const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -310,6 +360,7 @@ function AuthScreen({ language, setLanguage, onAuthenticated }) {
     event.preventDefault();
     setError("");
     const form = new FormData(event.currentTarget);
+    const name = form.get("name");
     const phone = form.get("phone");
     const password = form.get("password");
     if (mode === "register") {
@@ -329,7 +380,7 @@ function AuthScreen({ language, setLanguage, onAuthenticated }) {
       const body = {
         phone,
         password,
-        ...(mode === "register" ? { adminKey: form.get("adminSecret") } : {}),
+        ...(mode === "register" ? { name, adminKey: form.get("adminSecret") } : {}),
       };
       const result = await request(path, {
         method: "POST",
@@ -347,18 +398,18 @@ function AuthScreen({ language, setLanguage, onAuthenticated }) {
     <main className="auth-page">
       <section className="auth-visual">
         <div className="auth-brand">
-          <div className="brand-mark"><CarFront size={25} /></div>
+          <div className="brand-mark logo-mark"><img src="/logo.png" alt="Teme Upholstery" /></div>
           <div>
             <strong>{t("brand")}</strong>
             <span>{t("subtitle")}</span>
           </div>
         </div>
         <div className="auth-copy">
-          <span className="eyebrow"><Sparkles size={15} /> Built for the workshop</span>
-          <h1>Every vehicle,<br /><em>beautifully finished.</em></h1>
-          <p>Keep customer details, craftsmanship, delivery dates and workshop spending together in one place.</p>
+          <span className="eyebrow"><Sparkles size={15} /> {t("authEyebrow")}</span>
+          <h1>{t("authHeadlineFirst")}<br /><em>{t("authHeadlineSecond")}</em></h1>
+          <p>{t("authDescription")}</p>
         </div>
-        <div className="auth-bottom"><ShieldCheck size={18} /> Secure access for registered order officers</div>
+        <div className="auth-bottom"><ShieldCheck size={18} /> {t("authSecure")}</div>
       </section>
       <section className="auth-panel">
         <div className="auth-lang">
@@ -366,11 +417,12 @@ function AuthScreen({ language, setLanguage, onAuthenticated }) {
           <button type="button" className={language === "am" ? "active" : ""} onClick={() => setLanguage("am")}>አማ</button>
         </div>
         <div className="auth-form-wrap">
-          <div className="auth-mobile-brand"><div className="brand-mark"><CarFront size={23} /></div><strong>{t("brand")}</strong></div>
+          <div className="auth-mobile-brand"><div className="brand-mark logo-mark"><img src="/logo.png" alt="Teme Upholstery" /></div><strong>{t("brand")}</strong></div>
           <div className="auth-kicker">{mode === "login" ? t("login") : t("registration")}</div>
           <h2>{mode === "login" ? t("login") : t("registration")}</h2>
           <p className="muted">{mode === "login" ? t("loginIntro") : t("registerIntro")}</p>
           <form onSubmit={submit} className="auth-form">
+            {mode === "register" && <label>{t("fullName")}<input name="name" type="text" autoComplete="name" maxLength={100} required /></label>}
             <label>{t("phone")}<input name="phone" type="tel" autoComplete="tel" required placeholder="+251 9..." /></label>
             <label>{t("password")}<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} required /></label>
             {mode === "register" && <>
@@ -411,30 +463,38 @@ function Modal({ title, hint, onClose, children, wide = false }) {
   );
 }
 
-function PhotoPicker({ name, label, hint, files, setFiles, multiple = true, required = false }) {
+function PhotoPicker({ name, label, hint, files, setFiles, t, required = false }) {
+  const atLimit = files.length >= 8;
   return (
     <div className="field photo-field">
       <span className="field-label">{label}{required && <span className="required-mark"> *</span>}</span>
       {hint && <p className="field-hint">{hint}</p>}
-      <label className="photo-drop">
+      <label className={`photo-drop${atLimit ? " photo-drop-disabled" : ""}`}>
         <Camera size={19} />
-        <span>{files.length ? `${files.length} ${TEXT.en.selectedPhotos}` : TEXT.en.choosePhotos}</span>
+        <span>{atLimit ? t("photoLimit") : files.length ? `${files.length} ${t("selectedPhotos")} · ${t("choosePhotos")}` : t("choosePhotos")}</span>
         <input
           name={name}
           type="file"
           accept="image/*"
-          multiple={multiple}
-          required={required}
-          onChange={(event) => setFiles(Array.from(event.target.files || []))}
+          capture="environment"
+          disabled={atLimit}
+          onChange={(event) => {
+            const selected = Array.from(event.target.files || []);
+            if (selected.length) {
+              setFiles((current) => [...current, ...selected].slice(0, 8));
+            }
+            event.target.value = "";
+          }}
         />
       </label>
-      {files.length > 0 && <div className="photo-file-list">{files.map((file) => <span key={`${file.name}-${file.lastModified}`}>{file.name}</span>)}</div>}
+      {files.length > 0 && <div className="photo-file-list">{files.map((file, index) => <span key={`${file.name}-${file.lastModified}-${index}`}>{file.name}<button type="button" aria-label={`${t("removePhoto")} ${file.name}`} onClick={() => setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}><X size={12} /></button></span>)}</div>}
     </div>
   );
 }
 
 function OrderModal({ t, language, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
+  const [properties, setProperties] = useState([""]);
   const [services, setServices] = useState([]);
   const [deliveryDate, setDeliveryDate] = useState(TODAY());
   const [error, setError] = useState("");
@@ -475,9 +535,9 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
       "designPreference",
       "totalPrice",
       "advancePayment",
-      "customerProperty",
     ].forEach((key) => body.append(key, String(form.get(key) || "")));
     body.append("services", JSON.stringify(services));
+    body.append("customerProperties", JSON.stringify(properties.map((property) => property.trim()).filter(Boolean)));
     body.append("deliveryDate", deliveryDate);
     photos.forEach((photo) => body.append("vehiclePhotos", photo));
 
@@ -543,11 +603,17 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
         <div className="form-section">
           <h3><ReceiptText size={17} /> {t("property")}</h3>
           <p className="field-hint">{t("propertyHint")}</p>
-          <label className="field"><textarea name="customerProperty" rows="2" placeholder={language === "am" ? "የተገኙ እቃዎች..." : "Items found in the vehicle..."} /></label>
+          <div className="property-list">
+            {properties.map((property, index) => <div className="property-row" key={index}>
+              <label className="field">{t("propertyItem")} {index + 1}<input value={property} onChange={(event) => setProperties((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={language === "am" ? "ለምሳሌ የስልክ ቻርጀር" : "e.g. phone charger"} /></label>
+              {properties.length > 1 && <button type="button" className="icon-button remove-property" aria-label={t("removeProperty")} onClick={() => setProperties((current) => current.filter((_, itemIndex) => itemIndex !== index))}><X size={16} /></button>}
+            </div>)}
+            <button type="button" className="add-property-button" onClick={() => setProperties((current) => [...current, ""])}><Plus size={15} />{t("addProperty")}</button>
+          </div>
         </div>
         <div className="form-section">
           <h3><Camera size={17} /> {t("beforePhotos")}</h3>
-          <PhotoPicker name="vehiclePhotos" label={t("beforePhotos")} hint={t("photoWarning")} files={photos} setFiles={setPhotos} required />
+          <PhotoPicker name="vehiclePhotos" label={t("beforePhotos")} hint={t("photoWarning")} files={photos} setFiles={setPhotos} t={t} required />
         </div>
         {error && <div className="form-error" role="alert">{error}</div>}
         <div className="modal-actions"><button type="button" className="button button-quiet" onClick={onClose}>{t("cancel")}</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? t("saving") : t("saveOrder")}</button></div>
@@ -620,7 +686,7 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
     <Modal title={t("finishTitle")} hint={t("finishHint")} onClose={onClose}>
       <form className="modal-form" onSubmit={submit}>
         <div className="order-mini"><strong>{order.customerName}</strong><span>{order.vehiclePlate} · {order.vehicleModel}</span></div>
-        <PhotoPicker name="completionPhotos" label={t("finishedPhotos")} files={photos} setFiles={setPhotos} required />
+        <PhotoPicker name="completionPhotos" label={t("finishedPhotos")} files={photos} setFiles={setPhotos} t={t} required />
         {error && <div className="form-error" role="alert">{error}</div>}
         <div className="modal-actions"><button type="button" className="button button-quiet" onClick={onClose}>{t("cancel")}</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? t("saving") : t("finishConfirm")}</button></div>
       </form>
@@ -628,16 +694,16 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
   );
 }
 
-function OrderRow({ order, t, onStatus, onFinish, busy }) {
+function OrderRow({ order, t, language, onStatus, onFinish, busy }) {
   const statusText = order.status === "completed" ? t("completed") : order.status === "in_progress" ? t("inProgress") : t("received");
   return (
     <tr>
-      <td><div className="table-main">{order.customerName}</div><div className="table-sub">{order.customerPhone}</div></td>
-      <td><div className="table-main">{order.vehiclePlate}</div><div className="table-sub">{order.vehicleModel}</div></td>
-      <td>{localDate(order.deliveryDate)}</td>
-      <td>{money(order.remainingBalance)}</td>
-      <td><span className={`status-pill status-${order.status}`}>{statusText}</span></td>
-      <td>{order.status === "received" && <button type="button" className="table-action" disabled={busy} onClick={() => onStatus(order, "in_progress")}>{t("startWork")} <ArrowUpRight size={14} /></button>}
+      <td data-label={t("customer")}><div className="table-main">{order.customerName}</div><div className="table-sub">{order.customerPhone}</div></td>
+      <td data-label={t("vehicle")}><div className="table-main">{order.vehiclePlate}</div><div className="table-sub">{order.vehicleModel}</div></td>
+      <td data-label={t("delivery")}>{localDate(order.deliveryDate)}</td>
+      <td data-label={t("balance")}>{money(order.remainingBalance, language)}</td>
+      <td data-label={t("status")}><span className={`status-pill status-${order.status}`}>{statusText}</span></td>
+      <td data-label={t("action")}>{order.status === "received" && <button type="button" className="table-action" disabled={busy} onClick={() => onStatus(order, "in_progress")}>{t("startWork")} <ArrowUpRight size={14} /></button>}
         {order.status === "in_progress" && <button type="button" className="table-action" disabled={busy} onClick={() => onFinish(order)}>{t("finishOrder")} <Check size={14} /></button>}
         {order.status === "completed" && <span className="done-mark"><Check size={15} /></span>}
       </td>
@@ -677,7 +743,7 @@ function App() {
       setOrders(orderResult.orders || []);
       setExpenses(expenseResult.expenses || []);
     } catch (error) {
-      setDataError(error.message || t("dataError"));
+      setDataError(error.message || "Unable to load records");
       if (error.message && /session expired|authentication|required|account not found/i.test(error.message)) {
         signOut();
       }
@@ -732,9 +798,8 @@ function App() {
 
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const list = activeTab === "dashboard" ? orders.slice(0, 6) : orders;
-    return term ? list.filter((order) => [order.customerName, order.customerPhone, order.vehiclePlate, order.vehicleModel].some((value) => String(value || "").toLowerCase().includes(term))) : list;
-  }, [orders, search, activeTab]);
+    return term ? orders.filter((order) => [order.customerName, order.customerPhone, order.vehiclePlate, order.vehicleModel].some((value) => String(value || "").toLowerCase().includes(term))) : orders;
+  }, [orders, search]);
 
   if (!token || !user) return <AuthScreen language={language} setLanguage={setLanguage} onAuthenticated={authenticated} />;
 
@@ -749,27 +814,33 @@ function App() {
     <div className="app-shell">
       <aside className={`sidebar${menuOpen ? " sidebar-open" : ""}`}>
         <div className="sidebar-brand">
-          <div className="brand-mark"><CarFront size={24} /></div>
+          <div className="brand-mark logo-mark"><img src="/logo.png" alt="Teme Upholstery" /></div>
           <div><strong>{t("brand")}</strong><span>{t("subtitle")}</span></div>
           <button type="button" className="icon-button sidebar-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={19} /></button>
         </div>
-        <div className="sidebar-caption">WORKSPACE</div>
+        <div className="sidebar-caption">{t("workspace")}</div>
         <nav className="side-nav" aria-label="Main navigation">
-          {nav.map(({ key, label, icon: Icon, count }) => <button key={key} type="button" className={`nav-item${activeTab === key ? " active" : ""}`} onClick={() => { setActiveTab(key); setMenuOpen(false); }}>
-            <Icon size={19} /><span>{label}</span>{count !== undefined && <span className="nav-count">{count}</span>}
+          {nav.map(({ key, label, icon, count }) => <button key={key} type="button" className={`nav-item${activeTab === key ? " active" : ""}`} onClick={() => { setActiveTab(key); setMenuOpen(false); }}>
+            {createElement(icon, { size: 19 })}<span>{label}</span>{count !== undefined && <span className="nav-count">{count}</span>}
           </button>)}
         </nav>
         <div className="sidebar-bottom">
-          <div className="officer-card"><div className="officer-avatar"><UserRound size={18} /></div><div className="officer-copy"><strong>{t("officer")}</strong><span>{user.phone}</span></div><ChevronDown size={16} /></div>
+          <div className="officer-card"><div className="officer-avatar"><UserRound size={18} /></div><div className="officer-copy"><strong>{user.name || t("officer")}</strong><span>{user.phone}</span></div><ChevronDown size={16} /></div>
           <button type="button" className="signout-button" onClick={signOut}><LogOut size={17} />{t("logout")}</button>
-          <div className="sidebar-footnote"><ShieldCheck size={14} /> Officer records are securely linked to your account</div>
+          <div className="sidebar-footnote"><ShieldCheck size={14} /> {t("recordPrivacy")}</div>
         </div>
       </aside>
       {menuOpen && <button type="button" className="mobile-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {nav.map(({ key, label, icon }) => <button key={key} type="button" className={activeTab === key ? "active" : ""} onClick={() => setActiveTab(key)}>
+          {createElement(icon, { size: 19 })}<span>{label}</span>
+        </button>)}
+      </nav>
       <main className="main-panel">
         <header className="topbar">
           <button type="button" className="icon-button menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={21} /></button>
-          <div className="crumb"><span>Teme Upholstery</span><span className="crumb-slash">/</span><strong>{pageTitle}</strong></div>
+          <img className="topbar-logo" src="/logo.png" alt="Teme Upholstery" />
+          <div className="crumb"><span>{t("brand")}</span><span className="crumb-slash">/</span><strong>{pageTitle}</strong></div>
           <div className="topbar-actions">
             <div className="language-toggle" aria-label={t("language")}>
               <button type="button" className={language === "en" ? "selected" : ""} onClick={() => setLanguage("en")}>EN</button>
@@ -781,38 +852,47 @@ function App() {
         </header>
         <div className="content-area">
           {activeTab === "dashboard" && <section className="page-intro">
-            <div><div className="date-line"><Clock3 size={15} /> {new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", month: "long", day: "numeric" })}</div><h1>{t("welcome")}, {user.phone}</h1><p>{t("overviewHint")}</p></div>
-            <div className="intro-actions"><button type="button" className="button button-outline" onClick={() => setModal("expense")}><Plus size={17} />{t("newExpense")}</button><button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={18} />{t("newOrder")}</button></div>
+            <div><div className="date-line"><Clock3 size={15} /> {new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", month: "long", day: "numeric" })}</div><h1>{t("welcome")}, {user.name || user.phone}</h1><p>{t("overviewHint")}</p></div>
           </section>}
           {activeTab !== "dashboard" && <section className="page-intro compact-intro">
-            <div><div className="date-line"><Sparkles size={15} /> {t("brand")}</div><h1>{pageTitle}</h1><p>{activeTab === "orders" ? t("overviewHint") : t("expenseHint")}</p></div>
+            <div><div className="date-line"><Sparkles size={15} /> {t("brand")}</div><h1>{pageTitle}</h1><p>{activeTab === "orders" ? t("ordersHint") : t("expenseHint")}</p></div>
             <div className="intro-actions">{activeTab === "orders" ? <button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={18} />{t("newOrder")}</button> : <button type="button" className="button button-primary" onClick={() => setModal("expense")}><Plus size={18} />{t("newExpense")}</button>}</div>
           </section>}
-          <section className="stat-grid" aria-label="Financial summary">
-            <article className="stat-card stat-pink"><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{orders.filter((order) => order.status !== "completed").length} active</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-purple"><CircleDollarSign size={19} /></div><div className="stat-label">{t("agreedValue")}</div><strong>{money(totals.agreed)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-green"><ArrowDownLeft size={19} /></div><div className="stat-label">{t("advances")}</div><strong>{money(totals.advances)}</strong><div className="stat-foot"><span>{t("balance")}: {money(totals.remaining)}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-orange"><ArrowUpRight size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
-          </section>
+          {activeTab === "dashboard" && <section className="stat-grid" aria-label="Financial summary">
+            <article className="stat-card stat-pink"><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{orders.filter((order) => order.status !== "completed").length} {t("active")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-purple"><CircleDollarSign size={19} /></div><div className="stat-label">{t("agreedValue")}</div><strong>{money(totals.agreed, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-green"><ArrowDownLeft size={19} /></div><div className="stat-label">{t("advances")}</div><strong>{money(totals.advances, language)}</strong><div className="stat-foot"><span>{t("balance")}: {money(totals.remaining, language)}</span><ArrowUpRight size={15} /></div></article>
+            <article className="stat-card"><div className="stat-icon stat-icon-orange"><ArrowUpRight size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
+          </section>}
           {dataError && <div className="global-error" role="alert"><span>{dataError}</span><button type="button" onClick={loadData}>{t("dataError")}</button></div>}
-          {loading && <div className="loading-line"><span /> Loading records...</div>}
-          {(activeTab === "dashboard" || activeTab === "orders") && <section className="panel orders-panel">
-            <div className="panel-heading"><div><span className="panel-overline">{activeTab === "dashboard" ? "WORKSHOP ACTIVITY" : "ORDER REGISTER"}</span><h2>{activeTab === "dashboard" ? t("recentOrders") : t("allOrders")}</h2></div>
-              <div className="panel-actions">{activeTab === "orders" && <label className="search-field"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} /><span>⌕</span></label>}{activeTab === "dashboard" && <button type="button" className="text-button" onClick={() => setActiveTab("orders")}>{t("allOrders")} <ArrowUpRight size={15} /></button>}</div>
+          {loading && <div className="loading-line"><span /> {t("loadingRecords")}</div>}
+          {activeTab === "dashboard" && <section className="category-grid">
+            <article className="category-card">
+              <div className="category-icon order-category-icon"><ClipboardList size={20} /></div>
+              <span className="panel-overline">{t("categoryOrders")}</span>
+              <strong>{orders.length}</strong>
+              <p>{t("categoryOrdersHint")}</p>
+              <button type="button" className="button button-outline" onClick={() => setActiveTab("orders")}>{t("openOrders")} <ArrowUpRight size={15} /></button>
+            </article>
+            <article className="category-card">
+              <div className="category-icon expense-category-icon"><ReceiptText size={20} /></div>
+              <span className="panel-overline">{t("categoryExpenses")}</span>
+              <strong>{money(totals.expenses, language)}</strong>
+              <p>{t("categoryExpensesHint")}</p>
+              <button type="button" className="button button-outline" onClick={() => setActiveTab("expenses")}>{t("openExpenses")} <ArrowUpRight size={15} /></button>
+            </article>
+          </section>}
+          {activeTab === "orders" && <section className="panel orders-panel">
+            <div className="panel-heading"><div><span className="panel-overline">{t("orderRegister")}</span><h2>{t("allOrders")}</h2></div>
+              <div className="panel-actions"><label className="search-field"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} /><span>⌕</span></label></div>
             </div>
-            {visibleOrders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>{visibleOrders.map((order) => <OrderRow key={order._id} order={order} t={t} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}</tbody></table></div> : <EmptyState icon={CarFront} title={t("noOrders")} hint={t("noOrdersHint")} actionLabel={t("newOrder")} onAction={() => setModal("order")} />}
+            {visibleOrders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>{visibleOrders.map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}</tbody></table></div> : <EmptyState icon={CarFront} title={t("noOrders")} hint={t("noOrdersHint")} actionLabel={t("newOrder")} onAction={() => setModal("order")} />}
           </section>}
           {activeTab === "expenses" && <section className="panel expenses-panel">
-            <div className="panel-heading"><div><span className="panel-overline">COST TRACKER</span><h2>{t("recentExpenses")}</h2></div><div className="expenses-total"><span>{t("expensesTotal")}</span><strong>{money(totals.expenses)}</strong></div></div>
-            {expenses.length ? <div className="table-scroll"><table><thead><tr><th>{t("expenseName")}</th><th>{t("reason")}</th><th>{t("date")}</th><th>{t("amount")}</th></tr></thead><tbody>{expenses.map((expense) => <tr key={expense._id}><td><div className="table-main">{expense.name}</div></td><td><div className="reason-cell">{expense.reason}</div></td><td>{localDate(expense.date)}</td><td className="amount-cell">{money(expense.amount)}</td></tr>)}</tbody></table></div> : <EmptyState icon={ReceiptText} title={t("noExpenses")} hint={t("noExpensesHint")} actionLabel={t("newExpense")} onAction={() => setModal("expense")} />}
+            <div className="panel-heading"><div><span className="panel-overline">{t("costTracker")}</span><h2>{t("expenses")}</h2></div><div className="expenses-total"><span>{t("expensesTotal")}</span><strong>{money(totals.expenses, language)}</strong></div></div>
+            {expenses.length ? <div className="table-scroll"><table><thead><tr><th>{t("expenseName")}</th><th>{t("reason")}</th><th>{t("date")}</th><th>{t("amount")}</th></tr></thead><tbody>{expenses.map((expense) => <tr key={expense._id}><td data-label={t("expenseName")}><div className="table-main">{expense.name}</div></td><td data-label={t("reason")}><div className="reason-cell">{expense.reason}</div></td><td data-label={t("date")}>{localDate(expense.date)}</td><td data-label={t("amount")} className="amount-cell">{money(expense.amount, language)}</td></tr>)}</tbody></table></div> : <EmptyState icon={ReceiptText} title={t("noExpenses")} hint={t("noExpensesHint")} actionLabel={t("newExpense")} onAction={() => setModal("expense")} />}
           </section>}
-          {activeTab === "dashboard" && <section className="bottom-grid">
-            <div className="panel mini-panel"><div className="panel-heading"><div><span className="panel-overline">COST TRACKER</span><h2>{t("recentExpenses")}</h2></div><button type="button" className="text-button" onClick={() => setActiveTab("expenses")}>{t("viewExpenses")} <ArrowUpRight size={15} /></button></div>
-              {expenses.length ? <div className="mini-list">{expenses.slice(0, 4).map((expense) => <div className="mini-row" key={expense._id}><div className="mini-icon"><ReceiptText size={17} /></div><div className="mini-copy"><strong>{expense.name}</strong><span>{localDate(expense.date)}</span></div><b>{money(expense.amount)}</b></div>)}</div> : <div className="mini-empty">{t("noExpensesHint")}</div>}
-            </div>
-            <div className="workshop-card"><div className="workshop-card-icon"><UsersRound size={20} /></div><span className="panel-overline">TEME WORKSHOP</span><h2>Craft with care.<br />Keep every detail.</h2><p>Order photos, customer belongings and payments stay attached to each vehicle record.</p><div className="workshop-card-line"><ShieldCheck size={16} /> Personal officer workspace</div></div>
-          </section>}
-          <footer className="page-footer"><span>© {new Date().getFullYear()} Teme Upholstery</span><span>{t("officer")} · {user.phone}</span></footer>
+          <footer className="page-footer"><span>© {new Date().getFullYear()} Teme Upholstery</span><span>{user.name || t("officer")} · {user.phone}</span></footer>
         </div>
       </main>
       {modal === "order" && <OrderModal t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
@@ -822,8 +902,8 @@ function App() {
   );
 }
 
-function EmptyState({ icon: Icon, title, hint, actionLabel, onAction }) {
-  return <div className="empty-state"><div className="empty-icon"><Icon size={24} /></div><h3>{title}</h3><p>{hint}</p><button type="button" className="button button-outline" onClick={onAction}><Plus size={16} />{actionLabel}</button></div>;
+function EmptyState({ icon, title, hint, actionLabel, onAction }) {
+  return <div className="empty-state"><div className="empty-icon">{createElement(icon, { size: 24 })}</div><h3>{title}</h3><p>{hint}</p><button type="button" className="button button-outline" onClick={onAction}><Plus size={16} />{actionLabel}</button></div>;
 }
 
 export default App;

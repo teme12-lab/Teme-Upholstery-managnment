@@ -19,13 +19,21 @@ router.get("/test", (req, res) => {
 ========================= */
 router.post("/register", async (req, res) => {
   try {
-    const { phone, password, adminKey } = req.body;
+    const { name, phone, password, adminKey } = req.body;
+    const normalizedName = typeof name === "string" ? name.trim() : "";
     const normalizedPhone = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
 
-    if (!normalizedPhone || !password || !adminKey) {
+    if (!normalizedName || !normalizedPhone || !password || !adminKey) {
       return res.status(400).json({
         success: false,
         message: "All fields are required",
+      });
+    }
+
+    if (normalizedName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must be 100 characters or fewer",
       });
     }
 
@@ -36,7 +44,7 @@ router.post("/register", async (req, res) => {
       });
     }
 
-    if (password.length < 8) {
+    if (typeof password !== "string" || password.length < 8) {
       return res.status(400).json({
         success: false,
         message: "Password must be at least 8 characters",
@@ -57,6 +65,13 @@ router.post("/register", async (req, res) => {
       });
     }
 
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication is not configured",
+      });
+    }
+
     const exists = await User.findOne({
       $or: [{ phone: normalizedPhone }, { username: normalizedPhone }],
     });
@@ -70,6 +85,7 @@ router.post("/register", async (req, res) => {
 
     const newUser = await User.create({
       username: normalizedPhone,
+      name: normalizedName,
       phone: normalizedPhone,
       password,
       role: "officer",
@@ -87,6 +103,7 @@ router.post("/register", async (req, res) => {
       token,
       user: {
         id: newUser._id,
+        name: newUser.name,
         phone: newUser.phone,
         role: newUser.role,
       },
@@ -109,10 +126,17 @@ router.post("/login", async (req, res) => {
     const { phone, password } = req.body;
     const loginId = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
 
-    if (!loginId || !password) {
+    if (!loginId || typeof password !== "string" || !password) {
       return res.status(400).json({
         success: false,
         message: "Phone number and password are required",
+      });
+    }
+
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication is not configured",
       });
     }
 
@@ -149,6 +173,7 @@ router.post("/login", async (req, res) => {
       token,
       user: {
         id: user._id,
+        name: user.name || "",
         phone: user.phone || user.username,
         role: user.role,
       },

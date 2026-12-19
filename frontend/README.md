@@ -1,16 +1,12 @@
-# React + Vite
+# Teme Upholstery Order Management
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Bilingual (English and Amharic) order and expense workspace for Teme Upholstery officers.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+1. Configure the backend environment with `MONGO_URI`, `JWT_SECRET`, `ADMIN_SECRET_KEY`, and the Cloudinary credentials used for order photos.
+2. Start the API from `backend` with `npm install` and `npm run dev`.
+3. Start this frontend with `npm install` and `npm run dev`. By default it calls `http://localhost:5000`; set `VITE_API_URL` if the API runs elsewhere.
+4. Create an officer account with a name, phone number, password, and the shared admin registration secret.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Each officer sees their own orders and expenses. Records retain the officer who created them, and admin-role accounts can access all records.

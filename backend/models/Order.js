@@ -14,6 +14,7 @@ const OrderSchema = new mongoose.Schema(
     remainingBalance: { type: Number, required: true, min: 0 },
     deliveryDate: { type: Date, required: true },
     customerProperty: { type: String, trim: true, default: "" },
+    customerProperties: { type: [String], default: [] },
     beforePhotos: { type: [String], required: true },
     completionPhotos: { type: [String], default: [] },
     status: {

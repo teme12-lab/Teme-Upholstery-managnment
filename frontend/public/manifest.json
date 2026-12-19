@@ -1,11 +1,11 @@
 {
-  "name": "Akberet Collection",
-  "short_name": "Akberet",
-  "description": "Habesha, contemporary, and custom fashion by Akberet Collection.",
+  "name": "Teme Upholstery Order Management",
+  "short_name": "Teme Upholstery",
+  "description": "Vehicle upholstery orders and workshop expense management.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fff5f8",
-  "theme_color": "#fff5f8",
+  "background_color": "#f7f6f8",
+  "theme_color": "#c92e6a",
   "icons": [
     {
       "src": "/pwa-192x192.png",

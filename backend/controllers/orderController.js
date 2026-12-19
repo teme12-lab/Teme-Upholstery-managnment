@@ -35,7 +35,7 @@ exports.createOrder = async (req, res) => {
       totalPrice,
       advancePayment,
       deliveryDate,
-      customerProperty,
+      customerProperties,
     } = req.body;
 
     let parsedServices;
@@ -47,6 +47,30 @@ exports.createOrder = async (req, res) => {
         message: "Select at least one requested service",
       });
     }
+
+    let parsedProperties = [];
+    try {
+      parsedProperties = JSON.parse(customerProperties || "[]");
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        message: "Vehicle property entries must be a valid list",
+      });
+    }
+
+    if (
+      !Array.isArray(parsedProperties) ||
+      parsedProperties.some((property) => typeof property !== "string")
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Vehicle property entries must be text values",
+      });
+    }
+
+    parsedProperties = parsedProperties
+      .map((property) => property.trim())
+      .filter(Boolean);
 
     const photos = (req.files && req.files.vehiclePhotos) || [];
     const total = Number(totalPrice);
@@ -87,7 +111,8 @@ exports.createOrder = async (req, res) => {
       advancePayment: advance,
       remainingBalance: total - advance,
       deliveryDate,
-      customerProperty,
+      customerProperty: parsedProperties.join("\n"),
+      customerProperties: parsedProperties,
       beforePhotos: photos.map((photo) => photo.path),
       receivedBy: req.user._id,
     });

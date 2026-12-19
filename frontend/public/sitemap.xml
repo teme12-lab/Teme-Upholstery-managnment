@@ -1,0 +1,43 @@
+ <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/about</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/services</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/gallery</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/gallery/all</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/reviews</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/booking</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/contact</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/cart</loc>
+  </url>
+
+  <url>
+    <loc>https://akberet-collection.vercel.app/order-success</loc>
+  </url>
+
+</urlset>

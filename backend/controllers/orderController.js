@@ -150,6 +150,7 @@ exports.createOrder = async (req, res) => {
       customerProperty: parsedProperties.join("\n"),
       customerProperties: parsedProperties,
       beforePhotos: photos.map((photo) => photo.path),
+      beforePhotoPublicIds: photos.map((photo) => photo.public_id).filter(Boolean),
       receivedBy: req.user._id,
       receivedByName: req.user.name || "",
       receivedByPhone: req.user.phone || "",
@@ -260,6 +261,7 @@ exports.updateOrderStatus = async (req, res) => {
 
     if (photos.length) {
       order.completionPhotos.push(...photos.map((photo) => photo.path));
+      order.completionPhotoPublicIds.push(...photos.map((photo) => photo.public_id).filter(Boolean));
     }
     order.status = status;
     if (status === "completed") order.completedAt = new Date();

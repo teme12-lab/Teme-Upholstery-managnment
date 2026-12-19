@@ -1027,10 +1027,19 @@
 
 .admin-view-order:hover { background: #e6f4f0; }
 .admin-orders-tools { display: flex; align-items: center; gap: 8px; }
-.admin-delete-all-orders { min-height: 34px; padding: 0 10px; white-space: nowrap; }
-.admin-delete-all-confirm { display: grid; gap: 7px; margin-top: 17px; color: #536871; font-size: 10px; font-weight: 700; }
-.admin-delete-all-confirm input { min-height: 42px; padding: 0 11px; border: 1px solid #e1c4c0; border-radius: 8px; outline: 0; color: #a44940; background: #fffafa; font-weight: 800; letter-spacing: 1px; }
-.admin-delete-all-confirm input:focus { border-color: #cb8379; box-shadow: 0 0 0 3px #cf77751a; }
+.admin-officer-filters { display: flex; align-items: stretch; gap: 8px; overflow-x: auto; margin: 13px 17px; padding: 2px 1px 8px; scrollbar-color: #cedbdc transparent; scrollbar-width: thin; }
+.admin-officer-filters button { display: flex; min-width: max-content; min-height: 48px; align-items: center; gap: 8px; padding: 6px 11px 6px 7px; border: 1px solid #e8edef; border-radius: 12px; color: #536871; background: #fff; text-align: left; transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
+.admin-officer-filters button:hover { transform: translateY(-1px); border-color: #b8d9d1; background: #f7fbfa; }
+.admin-officer-filters button.active { border-color: #6bb5a5; color: #176f6c; background: #eaf6f3; box-shadow: 0 3px 10px #21857512; }
+.admin-officer-filters button strong { max-width: 150px; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-officer-filters button b { display: grid; min-width: 23px; height: 23px; place-items: center; padding: 0 5px; border-radius: 8px; color: #668087; background: #f0f4f4; font-size: 9px; }
+.admin-officer-filters button.active b { color: #176f6c; background: #d7eee7; }
+.admin-filter-all-icon,
+.admin-filter-avatar { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border-radius: 9px; color: #357f77; background: #e8f3f1; font-size: 10px; font-weight: 800; }
+.admin-officer-filters button.active .admin-filter-all-icon,
+.admin-officer-filters button.active .admin-filter-avatar { color: #fff; background: #25887b; }
+.admin-filter-name { display: grid; max-width: 155px; gap: 2px; overflow: hidden; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.admin-filter-name small { color: #8a979c; font-size: 7px; font-weight: 600; }
 .admin-primary-button,
 .admin-remove-button,
 .admin-secondary-button { gap: 8px; cursor: pointer; }
@@ -1279,7 +1288,12 @@
   .admin-panel-heading { min-height: 66px; padding: 12px; }
   .admin-orders-tools { width: 100%; align-items: stretch; flex-direction: column; }
   .admin-orders-tools .admin-search { width: 100%; }
-  .admin-orders-tools .admin-delete-all-orders { min-height: 36px; }
+  .admin-officer-filters { gap: 6px; margin: 10px 11px; }
+  .admin-officer-filters button { min-height: 44px; gap: 6px; padding: 5px 8px 5px 6px; }
+  .admin-officer-filters button strong,
+  .admin-filter-name { max-width: 110px; font-size: 9px; }
+  .admin-filter-avatar,
+  .admin-filter-all-icon { width: 27px; height: 27px; flex-basis: 27px; }
   .admin-panel-heading h2 { font-size: 14px; }
   .admin-panel-heading p { font-size: 8px; line-height: 1.5; }
   .admin-directory-grid { grid-template-columns: 1fr; gap: 10px; }

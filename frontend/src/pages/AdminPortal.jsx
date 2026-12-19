@@ -52,12 +52,6 @@ const COPY = {
     loadError: "Unable to load main admin records.",
     overview: "Overview",
     orders: "All orders",
-    deleteAllOrders: "Delete all orders",
-    deleteAllOrdersTitle: "Delete every current order?",
-    deleteAllOrdersPrompt: "Permanently deletes every order, including orders left by deleted officers, and all before/after photos. Customer histories built from these orders will disappear. Expenses and closed audit summaries remain.",
-    deleteAllOrdersType: "Type DELETE to confirm this irreversible action.",
-    deleteAllOrdersConfirm: "Permanently delete all orders",
-    ordersDeleted: "All current orders and their photos were deleted.",
     expenses: "All expenses",
     officers: "Officers",
     customers: "Customers",
@@ -225,12 +219,6 @@ const COPY = {
     loadError: "የዋና አስተዳዳሪ መረጃዎችን መጫን አልተቻለም።",
     overview: "አጠቃላይ እይታ",
     orders: "ሁሉም ትዕዛዞች",
-    deleteAllOrders: "ሁሉንም ትዕዛዞች ሰርዝ",
-    deleteAllOrdersTitle: "ሁሉንም ያሉ ትዕዛዞች ይሰርዙ?",
-    deleteAllOrdersPrompt: "ሁሉንም ትዕዛዞች፣ የተሰረዙ ሰራተኞች ትዕዛዞችን ጨምሮ፣ እና የመጀመሪያ/የመጨረሻ ፎቶዎችን በቋሚነት ይሰርዛል። ከእነዚህ ትዕዛዞች የተገነቡ የደንበኛ ታሪኮች ይጠፋሉ። ወጪዎችና የተዘጉ ኦዲቶች ይቆያሉ።",
-    deleteAllOrdersType: "ይህን የማይቀለበስ ተግባር ለማረጋገጥ DELETE ይተይቡ።",
-    deleteAllOrdersConfirm: "ሁሉንም ትዕዛዞች በቋሚነት ሰርዝ",
-    ordersDeleted: "ሁሉም ያሉ ትዕዛዞችና ፎቶዎቻቸው ተሰርዘዋል።",
     expenses: "ሁሉም ወጪዎች",
     officers: "ሰራተኞች",
     customers: "ደንበኞች",
@@ -424,6 +412,10 @@ function officerId(value) {
   return typeof value === "object" ? String(value._id || "") : String(value);
 }
 
+function officerFilterId(value) {
+  return officerId(value) || "__unknown__";
+}
+
 function receivedAmount(order) {
   const total = Math.max(Number(order.totalPrice) || 0, 0);
   const historyTotal = Array.isArray(order.paymentHistory)
@@ -605,9 +597,6 @@ function AdminPortal() {
   const [reportPeriod, setReportPeriod] = useState("current");
   const [officerToRemove, setOfficerToRemove] = useState(null);
   const [deletingOfficer, setDeletingOfficer] = useState("");
-  const [confirmDeleteAllOrders, setConfirmDeleteAllOrders] = useState(false);
-  const [deleteAllOrdersPhrase, setDeleteAllOrdersPhrase] = useState("");
-  const [deletingAllOrders, setDeletingAllOrders] = useState(false);
   const [customerToRemove, setCustomerToRemove] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -742,25 +731,6 @@ function AdminPortal() {
     }
   }
 
-  async function deleteAllOrders() {
-    if (deleteAllOrdersPhrase !== "DELETE") return;
-    setDeletingAllOrders(true);
-    setError("");
-    try {
-      await request("/admin/orders", { method: "DELETE", token });
-      setConfirmDeleteAllOrders(false);
-      setDeleteAllOrdersPhrase("");
-      setMessage(t("ordersDeleted"));
-      await loadRecords();
-    } catch (requestError) {
-      setError(requestError.message === "Request failed (404)"
-        ? t("endpointNotAvailable")
-        : requestError.message || t("loadError"));
-    } finally {
-      setDeletingAllOrders(false);
-    }
-  }
-
   const latestAuditByOfficer = useMemo(() => {
     const latest = new Map();
     [...audits]
@@ -800,6 +770,18 @@ function AdminPortal() {
       expense.recordedByName,
       expense.recordedByPhone,
     ));
+    if (
+      orders.some((order) => !officerId(order.receivedBy)) ||
+      expenses.some((expense) => !officerId(expense.recordedBy))
+    ) {
+      records.set("__unknown__", {
+        _id: "__unknown__",
+        name: t("unknownOfficer"),
+        phone: "",
+        role: "former",
+        isFormer: true,
+      });
+    }
     audits.forEach((audit) => addFormerOfficer(
       audit.officerId,
       audit.officerName,
@@ -814,10 +796,17 @@ function AdminPortal() {
     () => new Map(officerDirectory.map((officer) => [String(officer._id), officer.name || officer.phone])),
     [officerDirectory],
   );
+  const officerRecordCounts = useMemo(() => new Map(officerDirectory.map((officer) => {
+    const key = String(officer._id);
+    return [key, {
+      orders: orders.filter((order) => officerFilterId(order.receivedBy) === key).length,
+      expenses: expenses.filter((expense) => officerFilterId(expense.recordedBy) === key).length,
+    }];
+  })), [expenses, officerDirectory, orders]);
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
     return orders.filter((order) => {
-      const matchesOfficer = !selectedOfficer || officerId(order.receivedBy) === selectedOfficer;
+      const matchesOfficer = !selectedOfficer || officerFilterId(order.receivedBy) === selectedOfficer;
       const text = [
         order.customerName,
         order.customerPhone,
@@ -832,7 +821,7 @@ function AdminPortal() {
   const visibleExpenses = useMemo(() => {
     const term = search.trim().toLowerCase();
     return expenses.filter((expense) => {
-      const matchesOfficer = !selectedOfficer || officerId(expense.recordedBy) === selectedOfficer;
+      const matchesOfficer = !selectedOfficer || officerFilterId(expense.recordedBy) === selectedOfficer;
       const text = [
         expense.name,
         expense.reason,
@@ -856,8 +845,8 @@ function AdminPortal() {
   }, [customers, search]);
 
   const officerStats = useMemo(() => officerDirectory.map((officer) => {
-    const officerOrders = orders.filter((order) => officerId(order.receivedBy) === String(officer._id));
-    const officerExpenses = expenses.filter((expense) => officerId(expense.recordedBy) === String(officer._id));
+    const officerOrders = orders.filter((order) => officerFilterId(order.receivedBy) === String(officer._id));
+    const officerExpenses = expenses.filter((expense) => officerFilterId(expense.recordedBy) === String(officer._id));
     const latestAudit = latestAuditByOfficer.get(String(officer._id));
     const periodOrders = officerOrders.filter((order) => dateAfter(order.createdAt, latestAudit?.closedAt));
     const periodExpenses = officerExpenses.filter((expense) =>
@@ -887,27 +876,27 @@ function AdminPortal() {
     ? officerStats.filter((officer) => String(officer._id) === selectedOfficer)
     : officerStats;
   const reportOrders = orders.filter((order) =>
-    (!selectedOfficer || officerId(order.receivedBy) === selectedOfficer) &&
+    (!selectedOfficer || officerFilterId(order.receivedBy) === selectedOfficer) &&
     (reportPeriod === "current"
-      ? dateAfter(order.createdAt, latestAuditByOfficer.get(officerId(order.receivedBy))?.closedAt)
+      ? dateAfter(order.createdAt, latestAuditByOfficer.get(officerFilterId(order.receivedBy))?.closedAt)
       : matchesReportPeriod(order.createdAt, reportPeriod)),
   );
   const reportExpenses = expenses.filter((expense) =>
-    (!selectedOfficer || officerId(expense.recordedBy) === selectedOfficer) &&
+    (!selectedOfficer || officerFilterId(expense.recordedBy) === selectedOfficer) &&
     (reportPeriod === "current"
-      ? dateAfter(expense.createdAt || expense.date, latestAuditByOfficer.get(officerId(expense.recordedBy))?.closedAt)
+      ? dateAfter(expense.createdAt || expense.date, latestAuditByOfficer.get(officerFilterId(expense.recordedBy))?.closedAt)
       : matchesReportPeriod(expense.date, reportPeriod)),
   );
   const reportStats = officerDirectory
     .filter((officer) => !selectedOfficer || String(officer._id) === selectedOfficer)
     .map((officer) => {
-      const officerOrders = reportOrders.filter((order) => officerId(order.receivedBy) === String(officer._id));
-      const officerExpenses = reportExpenses.filter((expense) => officerId(expense.recordedBy) === String(officer._id));
+      const officerOrders = reportOrders.filter((order) => officerFilterId(order.receivedBy) === String(officer._id));
+      const officerExpenses = reportExpenses.filter((expense) => officerFilterId(expense.recordedBy) === String(officer._id));
       const periodStart = reportPeriod === "current"
         ? latestAuditByOfficer.get(String(officer._id))?.closedAt
         : null;
       const collectedTotal = orders
-        .filter((order) => officerId(order.receivedBy) === String(officer._id))
+        .filter((order) => officerFilterId(order.receivedBy) === String(officer._id))
         .reduce((sum, order) => sum + paymentAmountInPeriod(order, reportPeriod, periodStart), 0);
       const expenseTotal = officerExpenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
       return {
@@ -916,7 +905,7 @@ function AdminPortal() {
         agreedTotal: officerOrders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0),
         collected: collectedTotal,
         outstanding: orders
-          .filter((order) => officerId(order.receivedBy) === String(officer._id))
+          .filter((order) => officerFilterId(order.receivedBy) === String(officer._id))
           .reduce((sum, order) => sum + balanceAmount(order), 0),
         openingBalance: reportPeriod === "current"
           ? latestAuditByOfficer.get(String(officer._id))?.closingBalance || 0
@@ -944,7 +933,7 @@ function AdminPortal() {
     ...reportStats.flatMap((officer) => [officer.collected, officer.expenseTotal]),
   );
   const currentVisibleOrders = visibleOrders.filter((order) =>
-    dateAfter(order.createdAt, latestAuditByOfficer.get(officerId(order.receivedBy))?.closedAt),
+    dateAfter(order.createdAt, latestAuditByOfficer.get(officerFilterId(order.receivedBy))?.closedAt),
   );
   const collected = visibleOfficerStats.reduce((sum, officer) => sum + officer.collected, 0);
   const expenseTotal = visibleOfficerStats.reduce((sum, officer) => sum + officer.expenseTotal, 0);
@@ -1073,13 +1062,13 @@ function AdminPortal() {
               <h1>{tab === "overview" ? t("welcome") : pageTitle}</h1>
               <p>{t("welcomeHint")}</p>
             </div>
-            <label className="admin-filter">
+            {!["orders", "expenses"].includes(tab) && <label className="admin-filter">
               <span>{t("filterOfficer")}</span>
               <select value={selectedOfficer} onChange={(event) => setSelectedOfficer(event.target.value)}>
                 <option value="">{t("allOfficers")}</option>
                 {officerDirectory.map((officer) => <option key={officer._id} value={String(officer._id)}>{officer.name || officer.phone}{officer.isFormer ? ` · ${t("formerOfficer")}` : ""}</option>)}
               </select>
-            </label>
+            </label>}
           </section>
           <section className="admin-metric-grid" aria-label={t("overview")}>
             <Metric icon={CarFront} label={t("totalOrders")} value={currentVisibleOrders.length} accent="blue" hint={t("currentPeriodHint")} />
@@ -1143,11 +1132,19 @@ function AdminPortal() {
               <div><span className="admin-overline">{t("orders")}</span><h2>{t("orderRecords")}</h2></div>
               <div className="admin-orders-tools">
                 <SearchField value={search} onChange={setSearch} placeholder={t("search")} />
-                <button type="button" className="admin-remove-button admin-delete-all-orders" onClick={() => { setDeleteAllOrdersPhrase(""); setConfirmDeleteAllOrders(true); }}>
-                  <Trash2 size={15} />{t("deleteAllOrders")}
-                </button>
               </div>
             </div>
+            <OfficerFilterButtons
+              officers={officerDirectory}
+              counts={officerRecordCounts}
+              selectedOfficer={selectedOfficer}
+              onSelect={setSelectedOfficer}
+              countKey="orders"
+              allCount={orders.length}
+              allLabel={t("allOfficers")}
+              ariaLabel={t("filterOfficer")}
+              t={t}
+            />
             {visibleOrders.length ? <div className="admin-table-scroll">
               <table className="admin-table admin-orders-table">
                 <thead><tr><th>{t("officer")}</th><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("services")}</th><th>{t("orderDate")}</th><th>{t("delivery")}</th><th>{t("totalPrice")}</th><th>{t("received")}</th><th>{t("balance")}</th><th>{t("status")}</th></tr></thead>
@@ -1172,6 +1169,17 @@ function AdminPortal() {
               <div><span className="admin-overline">{t("expenses")}</span><h2>{t("expenseRecords")}</h2></div>
               <SearchField value={search} onChange={setSearch} placeholder={t("search")} />
             </div>
+            <OfficerFilterButtons
+              officers={officerDirectory}
+              counts={officerRecordCounts}
+              selectedOfficer={selectedOfficer}
+              onSelect={setSelectedOfficer}
+              countKey="expenses"
+              allCount={expenses.length}
+              allLabel={t("allOfficers")}
+              ariaLabel={t("filterOfficer")}
+              t={t}
+            />
             {visibleExpenses.length ? <div className="admin-table-scroll">
               <table className="admin-table">
                 <thead><tr><th>{t("officer")}</th><th>{t("expense")}</th><th>{t("reason")}</th><th>{t("date")}</th><th>{t("amount")}</th></tr></thead>
@@ -1360,19 +1368,6 @@ function AdminPortal() {
           </div>
         </section>
       </div>}
-      {confirmDeleteAllOrders && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingAllOrders) setConfirmDeleteAllOrders(false); }}>
-        <section className="admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-all-orders-title">
-          <button type="button" className="admin-modal-close" onClick={() => setConfirmDeleteAllOrders(false)} aria-label={t("cancel")}><X size={20} /></button>
-          <span className="admin-confirm-icon"><Trash2 size={22} /></span>
-          <h2 id="delete-all-orders-title">{t("deleteAllOrdersTitle")}</h2>
-          <p>{t("deleteAllOrdersPrompt")}</p>
-          <label className="admin-delete-all-confirm">{t("deleteAllOrdersType")}<input value={deleteAllOrdersPhrase} onChange={(event) => setDeleteAllOrdersPhrase(event.target.value)} autoComplete="off" /></label>
-          <div className="admin-confirm-actions">
-            <button type="button" className="admin-secondary-button" onClick={() => setConfirmDeleteAllOrders(false)} disabled={deletingAllOrders}>{t("cancel")}</button>
-            <button type="button" className="admin-remove-button" onClick={deleteAllOrders} disabled={deletingAllOrders || deleteAllOrdersPhrase !== "DELETE"}><Trash2 size={15} />{deletingAllOrders ? t("loading") : t("deleteAllOrdersConfirm")}</button>
-          </div>
-        </section>
-      </div>}
       {auditOfficer && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !auditingOfficer) setAuditOfficer(null); }}>
         <section className="admin-confirm-modal admin-audit-modal" role="dialog" aria-modal="true" aria-labelledby="close-audit-title">
           <button type="button" className="admin-modal-close" onClick={() => setAuditOfficer(null)} aria-label={t("cancel")}><X size={20} /></button>
@@ -1402,6 +1397,36 @@ function Metric({ icon: Icon, label, value, accent, hint }) {
 
 function SearchField({ value, onChange, placeholder }) {
   return <label className="admin-search"><Search size={16} /><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>;
+}
+
+function OfficerFilterButtons({
+  officers,
+  counts,
+  selectedOfficer,
+  onSelect,
+  countKey,
+  allCount,
+  allLabel,
+  ariaLabel,
+  t,
+}) {
+  return (
+    <div className="admin-officer-filters" role="group" aria-label={ariaLabel}>
+      <button type="button" className={!selectedOfficer ? "active" : ""} aria-pressed={!selectedOfficer} onClick={() => onSelect("")}>
+        <span className="admin-filter-all-icon"><Users size={15} /></span><strong>{allLabel}</strong><b>{allCount}</b>
+      </button>
+      {officers.map((officer) => {
+        const id = String(officer._id);
+        const count = counts.get(id)?.[countKey] || 0;
+        const selected = selectedOfficer === id;
+        return <button key={id} type="button" className={selected ? "active" : ""} aria-pressed={selected} onClick={() => onSelect(id)}>
+          <span className="admin-filter-avatar">{(officer.name || officer.phone || "?").slice(0, 1).toUpperCase()}</span>
+          <span className="admin-filter-name">{officer.name || officer.phone || t("unknownOfficer")}{officer.isFormer && <small>{t("formerOfficer")}</small>}</span>
+          <b>{count}</b>
+        </button>;
+      })}
+    </div>
+  );
 }
 
 function StatusPill({ status, label }) {

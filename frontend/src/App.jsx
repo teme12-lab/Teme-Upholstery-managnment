@@ -148,6 +148,7 @@ const TEXT = {
     photoRequired: "Please add at least one photo.",
     amountError: "Advance payment cannot be greater than the total price.",
     advanceRequired: "Enter the advance amount and payment method, or choose No.",
+    paymentStatusRequired: "Choose whether the payment was received.",
     paymentMethodRequired: "Select how the payment was received.",
     dataError: "Could not load your records. Please try again.",
     search: "Search orders...",
@@ -296,6 +297,7 @@ const TEXT = {
     photoRequired: "እባክዎ ቢያንስ አንድ ፎቶ ያክሉ።",
     amountError: "ቅድመ ክፍያው ከጠቅላላ ዋጋው መብለጥ የለበትም።",
     advanceRequired: "የቅድመ ክፍያ መጠኑንና ዘዴውን ያስገቡ ወይም አይ ይምረጡ።",
+    paymentStatusRequired: "ክፍያው መቀበሉን ወይም አለመቀበሉን ይምረጡ።",
     paymentMethodRequired: "ክፍያው በምን ዘዴ እንደተቀበሉ ይምረጡ።",
     dataError: "መረጃዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።",
     search: "ትዕዛዞችን ፈልግ...",
@@ -527,7 +529,7 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
   const [properties, setProperties] = useState([""]);
   const [services, setServices] = useState([]);
-  const [advanceAccepted, setAdvanceAccepted] = useState(false);
+  const [advanceAccepted, setAdvanceAccepted] = useState(null);
   const [deliveryDate, setDeliveryDate] = useState(TODAY());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -553,10 +555,11 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
     const total = Number(form.get("totalPrice"));
     const advance = advanceAccepted ? Number(form.get("advancePayment")) : 0;
     const advanceMethod = form.get("advancePaymentMethod");
-    if (
-      advanceAccepted &&
-      (!Number.isFinite(advance) || advance <= 0 || !advanceMethod)
-    ) {
+    if (advanceAccepted === null) {
+      setError(t("advanceRequired"));
+      return;
+    }
+    if (advanceAccepted && (!Number.isFinite(advance) || advance <= 0 || !advanceMethod)) {
       setError(t("advanceRequired"));
       return;
     }
@@ -635,8 +638,8 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
             <fieldset className="field choice-fieldset">
               <legend>{t("advanceQuestion")}</legend>
               <div className="choice-toggle">
-                <label className={advanceAccepted ? "chosen" : ""}><input type="radio" name="advanceAccepted" value="true" checked={advanceAccepted} onChange={() => setAdvanceAccepted(true)} />{t("yes")}</label>
-                <label className={!advanceAccepted ? "chosen" : ""}><input type="radio" name="advanceAccepted" value="false" checked={!advanceAccepted} onChange={() => setAdvanceAccepted(false)} />{t("no")}</label>
+                <label className={advanceAccepted === true ? "chosen" : ""}><input type="radio" name="advanceAccepted" value="true" checked={advanceAccepted === true} onChange={() => setAdvanceAccepted(true)} />{t("yes")}</label>
+                <label className={advanceAccepted === false ? "chosen" : ""}><input type="radio" name="advanceAccepted" value="false" checked={advanceAccepted === false} onChange={() => setAdvanceAccepted(false)} />{t("no")}</label>
               </div>
             </fieldset>
             {advanceAccepted && <>
@@ -710,7 +713,7 @@ function ExpenseModal({ t, token, onClose, onSaved }) {
 
 function FinishOrderModal({ order, t, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
-  const [paymentReceived, setPaymentReceived] = useState(false);
+  const [paymentReceived, setPaymentReceived] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -723,9 +726,16 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
       setError(t("photoRequired"));
       return;
     }
+    if (outstandingBalance > 0 && paymentReceived === null) {
+      setError(t("paymentStatusRequired"));
+      return;
+    }
     const body = new FormData();
     body.append("status", "completed");
-    body.append("paymentReceived", String(paymentReceived));
+    body.append(
+      "paymentReceived",
+      String(outstandingBalance > 0 ? paymentReceived : false),
+    );
     body.append("paymentMethod", paymentMethod);
     body.append("customerComment", String(new FormData(event.currentTarget).get("customerComment") || ""));
     photos.forEach((photo) => body.append("completionPhotos", photo));
@@ -751,8 +761,8 @@ function FinishOrderModal({ order, t, token, onClose, onSaved }) {
           <fieldset className="field choice-fieldset">
             <legend>{t(hadAdvance ? "remainingPaymentReceived" : "fullPaymentReceived")}</legend>
             <div className="choice-toggle">
-              <label className={paymentReceived ? "chosen" : ""}><input type="radio" name="paymentReceived" value="true" checked={paymentReceived} onChange={() => setPaymentReceived(true)} />{t("yes")}</label>
-              <label className={!paymentReceived ? "chosen" : ""}><input type="radio" name="paymentReceived" value="false" checked={!paymentReceived} onChange={() => { setPaymentReceived(false); setPaymentMethod(""); }} />{t("no")}</label>
+              <label className={paymentReceived === true ? "chosen" : ""}><input type="radio" name="paymentReceived" value="true" checked={paymentReceived === true} onChange={() => setPaymentReceived(true)} />{t("yes")}</label>
+              <label className={paymentReceived === false ? "chosen" : ""}><input type="radio" name="paymentReceived" value="false" checked={paymentReceived === false} onChange={() => { setPaymentReceived(false); setPaymentMethod(""); }} />{t("no")}</label>
             </div>
           </fieldset>
           {paymentReceived && <label className="field">{t("paymentMethod")}<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} required><option value="" disabled>{t("selectPaymentMethod")}</option><option value="cash">{t("cash")}</option><option value="bank_transfer">{t("bankTransfer")}</option></select></label>}

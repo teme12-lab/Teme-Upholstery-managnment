@@ -5,6 +5,7 @@ const requireAuth = require("../middleware/requireAuth");
 const {
   customerKeyFromPhone,
   ensureCustomerMembership,
+  normalizeCustomerName,
 } = require("../utils/customerMembership");
 const {
   recordCompletedOrder,
@@ -21,11 +22,35 @@ const COMPLETED_ORDER_FIELDS = [
   "services",
   "status",
   "completedAt",
+  "customerMemberId",
   "receivedBy",
   "receivedByName",
 ].join(" ");
 
 router.use(requireAuth);
+
+router.get("/lookup", async (req, res) => {
+  try {
+    const customers = await CustomerMembership.find()
+      .select("memberId name phone")
+      .sort({ name: 1, memberId: 1 })
+      .lean();
+    return res.json({
+      success: true,
+      customers: customers.map(({ memberId, name, phone }) => ({
+        memberId,
+        name: name || "",
+        phone: phone || "",
+      })),
+    });
+  } catch (error) {
+    console.error("Load customer profiles failed:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load customer profiles",
+    });
+  }
+});
 
 async function loadCompletedOrders() {
   return Order.find({ status: "completed" })
@@ -36,7 +61,15 @@ async function loadCompletedOrders() {
 
 async function populateMembershipHistory(membership, completedOrders) {
   const relatedOrders = completedOrders.filter(
-    (order) => customerKeyFromPhone(order.customerPhone) === membership.customerKey,
+    (order) => (
+      String(order.customerMemberId || "") === membership.memberId
+      && normalizeCustomerName(order.customerName) === normalizeCustomerName(membership.name)
+    )
+      || (
+        !order.customerMemberId
+        && customerKeyFromPhone(order.customerPhone) === membership.customerKey
+        && normalizeCustomerName(order.customerName) === normalizeCustomerName(membership.name)
+      ),
   );
   let currentMembership = membership;
   let certificateGenerated = false;
@@ -45,6 +78,13 @@ async function populateMembershipHistory(membership, completedOrders) {
     const result = await recordCompletedOrder(order);
     currentMembership = result.membership;
     certificateGenerated = certificateGenerated || result.certificateGenerated;
+    if (order.customerMemberId !== currentMembership.memberId) {
+      await Order.updateOne(
+        { _id: order._id },
+        { $set: { customerMemberId: currentMembership.memberId } },
+      );
+      order.customerMemberId = currentMembership.memberId;
+    }
   }
 
   return { membership: currentMembership, certificateGenerated };
@@ -56,22 +96,29 @@ router.get("/", async (req, res) => {
     const visibleOrders = req.user.role === "admin"
       ? completedOrders
       : completedOrders.filter((order) => String(order.receivedBy) === String(req.user._id));
-    const visibleCustomerKeys = new Set(
-      visibleOrders.map((order) => customerKeyFromPhone(order.customerPhone)).filter(Boolean),
-    );
-    const latestOrderByKey = new Map();
+    const customersByMemberId = new Map();
     for (const order of visibleOrders) {
-      const key = customerKeyFromPhone(order.customerPhone);
-      if (key) latestOrderByKey.set(key, order);
+      let membership = order.customerMemberId
+        ? await CustomerMembership.findOne({ memberId: order.customerMemberId })
+        : null;
+      if (!membership || normalizeCustomerName(membership.name) !== normalizeCustomerName(order.customerName)) {
+        membership = await ensureCustomerMembership({
+          name: order.customerName,
+          phone: order.customerPhone,
+        });
+      }
+      if (order.customerMemberId !== membership.memberId) {
+        await Order.updateOne(
+          { _id: order._id },
+          { $set: { customerMemberId: membership.memberId } },
+        );
+        order.customerMemberId = membership.memberId;
+      }
+      customersByMemberId.set(membership.memberId, membership);
     }
 
     const memberships = [];
-    for (const customerKey of visibleCustomerKeys) {
-      const order = latestOrderByKey.get(customerKey);
-      const membership = await ensureCustomerMembership({
-        name: order.customerName,
-        phone: order.customerPhone,
-      });
+    for (const membership of customersByMemberId.values()) {
       const result = await populateMembershipHistory(membership, completedOrders);
       memberships.push(serializeMembership(result.membership));
     }
@@ -110,10 +157,23 @@ router.get("/order/:orderId", async (req, res) => {
     }
 
     const completedOrders = await loadCompletedOrders();
-    const membership = await ensureCustomerMembership({
-      name: order.customerName,
-      phone: order.customerPhone,
-    });
+    let membership = order.customerMemberId
+      ? await CustomerMembership.findOne({ memberId: order.customerMemberId })
+      : null;
+    if (!membership || normalizeCustomerName(membership.name) !== normalizeCustomerName(order.customerName)) {
+      membership = await ensureCustomerMembership({
+        name: order.customerName,
+        phone: order.customerPhone,
+      });
+    }
+    if (order.customerMemberId !== membership.memberId) {
+      order.customerMemberId = membership.memberId;
+      await order.save();
+    }
+    const completedOrder = completedOrders.find(
+      (item) => String(item._id) === String(order._id),
+    );
+    if (completedOrder) completedOrder.customerMemberId = membership.memberId;
     const result = await populateMembershipHistory(membership, completedOrders);
     if (order.customerMemberId !== result.membership.memberId) {
       order.customerMemberId = result.membership.memberId;

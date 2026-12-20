@@ -1,5 +1,8 @@
 const CustomerMembership = require("../models/CustomerMembership");
-const { ensureCustomerMembership } = require("./customerMembership");
+const {
+  ensureCustomerMembership,
+  normalizeCustomerName,
+} = require("./customerMembership");
 
 const CERTIFICATE_TEMPLATE_VERSION = 1;
 
@@ -8,10 +11,19 @@ async function recordCompletedOrder(order) {
     throw new Error("Only completed orders can receive a customer certificate");
   }
 
-  let membership = await ensureCustomerMembership({
-    name: order.customerName,
-    phone: order.customerPhone,
-  });
+  let membership = order.customerMemberId
+    ? await CustomerMembership.findOne({ memberId: order.customerMemberId })
+    : null;
+  if (membership && normalizeCustomerName(membership.name) !== normalizeCustomerName(order.customerName)) {
+    membership = null;
+  }
+  if (!membership) {
+    membership = await ensureCustomerMembership({
+      name: order.customerName,
+      phone: order.customerPhone,
+    });
+  }
+  order.customerMemberId = membership.memberId;
   const certificateWasIssued = Boolean(membership.certificateIssuedAt);
   const completedAt = new Date(order.completedAt);
   const historyEntry = {

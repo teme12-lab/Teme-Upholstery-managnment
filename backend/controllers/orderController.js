@@ -1,7 +1,9 @@
 const multer = require("multer");
 const Order = require("../models/Order");
+const CustomerMembership = require("../models/CustomerMembership");
 const { CloudinaryStorage } = require("multer-storage-cloudinary");
 const { cloudinary } = require("../config/cloudinary");
+const { createCustomerMembershipProfile } = require("../utils/customerMembership");
 const {
   recordCompletedOrder,
   serializeMembership,
@@ -64,10 +66,12 @@ function getPaymentTotals(order) {
 }
 
 exports.createOrder = async (req, res) => {
+  let createdMembership = null;
   try {
     const {
       customerName,
       customerPhone,
+      customerMemberId,
       vehiclePlate,
       vehicleModel,
       services,
@@ -151,9 +155,29 @@ exports.createOrder = async (req, res) => {
       });
     }
 
+    const selectedMembership = customerMemberId
+      ? await CustomerMembership.findOne({ memberId: customerMemberId })
+      : null;
+    if (customerMemberId && !selectedMembership) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected customer profile was not found",
+      });
+    }
+
+    const resolvedCustomerName = selectedMembership?.name || customerName;
+    const resolvedCustomerPhone = selectedMembership?.phone || customerPhone;
+    if (!selectedMembership) {
+      createdMembership = await createCustomerMembershipProfile({
+        name: resolvedCustomerName,
+        phone: resolvedCustomerPhone,
+      });
+    }
+
     const order = await Order.create({
-      customerName,
-      customerPhone,
+      customerName: resolvedCustomerName,
+      customerPhone: resolvedCustomerPhone,
+      customerMemberId: selectedMembership?.memberId || createdMembership.memberId,
       vehiclePlate,
       vehicleModel,
       services: parsedServices,

@@ -130,6 +130,12 @@ const TEXT = {
     orderTitle: "Register a vehicle order",
     orderHint: "Capture customer details, agreed services, payments and vehicle condition.",
     customerInfo: "Customer information",
+    customerProfile: "Customer profile",
+    newCustomerProfile: "Create a new customer profile",
+    chooseCustomerProfile: "Choose an existing customer or create a new profile",
+    customerProfileRequired: "Choose an existing customer ID or create a new profile.",
+    customerProfilesLoading: "Loading customer profiles…",
+    customerProfilesError: "Unable to load existing customer profiles.",
     customerName: "Customer name",
     phone: "Phone number",
     vehicleInfo: "Vehicle information",
@@ -328,6 +334,12 @@ const TEXT = {
     orderTitle: "የተሽከርካሪ ትዕዛዝ ይመዝግቡ",
     orderHint: "የደንበኛ መረጃ፣ አገልግሎት፣ ክፍያ እና የተሽከርካሪ ሁኔታ ይመዝግቡ።",
     customerInfo: "የደንበኛ መረጃ",
+    customerProfile: "የደንበኛ መገለጫ",
+    newCustomerProfile: "አዲስ የደንበኛ መገለጫ ፍጠር",
+    chooseCustomerProfile: "ነባር ደንበኛ ይምረጡ ወይም አዲስ መገለጫ ይፍጠሩ",
+    customerProfileRequired: "ነባር የደንበኛ መለያ ይምረጡ ወይም አዲስ መገለጫ ይፍጠሩ።",
+    customerProfilesLoading: "የደንበኛ መገለጫዎችን በመጫን ላይ…",
+    customerProfilesError: "ነባር የደንበኛ መገለጫዎችን መጫን አልተቻለም።",
     customerName: "የደንበኛ ስም",
     phone: "ስልክ ቁጥር",
     vehicleInfo: "የተሽከርካሪ መረጃ",
@@ -674,10 +686,32 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
   const [properties, setProperties] = useState([""]);
   const [services, setServices] = useState([]);
+  const [customerProfiles, setCustomerProfiles] = useState([]);
+  const [customerProfileChoice, setCustomerProfileChoice] = useState("");
+  const [customerMemberId, setCustomerMemberId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [profilesLoading, setProfilesLoading] = useState(true);
+  const [profilesError, setProfilesError] = useState("");
   const [advanceAccepted, setAdvanceAccepted] = useState(null);
   const [deliveryDate, setDeliveryDate] = useState(TODAY());
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    request("/customer-certificates/lookup", { token })
+      .then((result) => {
+        if (active) setCustomerProfiles(result.customers || []);
+      })
+      .catch(() => {
+        if (active) setProfilesError(TEXT[language].customerProfilesError);
+      })
+      .finally(() => {
+        if (active) setProfilesLoading(false);
+      });
+    return () => { active = false; };
+  }, [language, token]);
 
   function toggleService(service) {
     setServices((current) => current.includes(service)
@@ -691,6 +725,14 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
     const form = new FormData(event.currentTarget);
     if (!services.length) {
       setError(t("serviceRequired"));
+      return;
+    }
+    if (!customerProfileChoice) {
+      setError(t("customerProfileRequired"));
+      return;
+    }
+    if (profilesLoading || profilesError) {
+      setError(profilesError || t("customerProfilesLoading"));
       return;
     }
     if (!photos.length) {
@@ -726,6 +768,7 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
     body.append("advanceAccepted", String(advanceAccepted));
     body.append("advancePayment", String(advance));
     body.append("advancePaymentMethod", advanceAccepted ? String(advanceMethod) : "");
+    body.append("customerMemberId", customerMemberId);
     body.append("services", JSON.stringify(services));
     body.append("customerProperties", JSON.stringify(properties.map((property) => property.trim()).filter(Boolean)));
     body.append("deliveryDate", deliveryDate);
@@ -747,9 +790,31 @@ function OrderModal({ t, language, token, onClose, onSaved }) {
       <form className="modal-form" onSubmit={submit}>
         <div className="form-section">
           <h3><UserRound size={17} /> {t("customerInfo")}</h3>
+          <label className="field">{t("customerProfile")}
+            <select
+              value={customerProfileChoice}
+              onChange={(event) => {
+                const memberId = event.target.value === "new" ? "" : event.target.value;
+                const profile = customerProfiles.find((item) => item.memberId === memberId);
+                setCustomerProfileChoice(event.target.value);
+                setCustomerMemberId(memberId);
+                setCustomerName(profile?.name || "");
+                setCustomerPhone(profile?.phone || "");
+              }}
+              required
+            >
+              <option value="" disabled>{t("chooseCustomerProfile")}</option>
+              <option value="new">{t("newCustomerProfile")}</option>
+              {customerProfiles.map((profile) => <option key={profile.memberId} value={profile.memberId}>
+                {profile.memberId} · {profile.name} · {profile.phone}
+              </option>)}
+            </select>
+          </label>
+          {profilesLoading && <p className="field-hint">{t("customerProfilesLoading")}</p>}
+          {profilesError && <p className="field-hint" role="status">{profilesError}</p>}
           <div className="form-grid">
-            <label className="field">{t("customerName")}<input name="customerName" required /></label>
-            <label className="field">{t("phone")}<input name="customerPhone" type="tel" required /></label>
+            <label className="field">{t("customerName")}<input name="customerName" value={customerName} onChange={(event) => setCustomerName(event.target.value)} readOnly={Boolean(customerMemberId)} required /></label>
+            <label className="field">{t("phone")}<input name="customerPhone" type="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} readOnly={Boolean(customerMemberId)} required /></label>
           </div>
         </div>
         <div className="form-section">

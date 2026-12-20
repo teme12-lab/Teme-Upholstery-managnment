@@ -19,7 +19,7 @@ const CustomerMembershipSchema = new mongoose.Schema(
     memberId: { type: String, required: true, unique: true, trim: true },
     qrToken: { type: String, unique: true, sparse: true, trim: true },
     name: { type: String, trim: true, default: "" },
-    phone: { type: String, trim: true, default: "" },
+    phone: { type: String, trim: true, default: "", index: true },
     membershipSince: { type: Date, default: Date.now },
     firstServiceAt: { type: Date },
     certificateIssuedAt: { type: Date },

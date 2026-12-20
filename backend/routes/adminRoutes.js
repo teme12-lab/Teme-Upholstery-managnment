@@ -6,7 +6,11 @@ const Order = require("../models/Order");
 const Expense = require("../models/Expense");
 const OfficerAudit = require("../models/OfficerAudit");
 const CustomerMembership = require("../models/CustomerMembership");
-const { customerKeyFromPhone, ensureCustomerMembership } = require("../utils/customerMembership");
+const {
+  customerKeyFromPhone,
+  ensureCustomerMembership,
+  normalizeCustomerName,
+} = require("../utils/customerMembership");
 const {
   recordCompletedOrder,
   serializeMembership,
@@ -135,28 +139,34 @@ router.get("/officers", async (req, res) => {
 router.get("/customers", async (req, res) => {
   try {
     const orders = await Order.find().sort({ createdAt: -1 });
-    const memberships = await CustomerMembership.find().sort({ createdAt: -1 }).lean();
+    const memberships = await CustomerMembership.find().sort({ createdAt: -1 });
+    const membershipsById = new Map(
+      memberships.map((membership) => [membership.memberId, membership]),
+    );
     const customers = new Map();
+    const orderMemberIds = new Map();
 
-    for (const membership of memberships) {
-      const key = String(membership.customerKey || customerKeyFromPhone(membership.phone));
-      if (!/^\d{7,15}$/.test(key)) continue;
-      const serviceHistory = Array.isArray(membership.serviceHistory)
-        ? membership.serviceHistory.map((service) => ({
-            orderId: String(service.orderId),
-            vehicleModel: service.vehicleModel || "",
-            vehiclePlate: service.vehiclePlate || "",
-            services: Array.isArray(service.services) ? service.services : [],
-            completedAt: service.completedAt,
-            officerName: service.officerName || "",
-          }))
-        : [];
+    function serviceHistoryFor(membership) {
+      return (membership.serviceHistory || []).map((service) => ({
+        orderId: String(service.orderId),
+        vehicleModel: service.vehicleModel || "",
+        vehiclePlate: service.vehiclePlate || "",
+        services: Array.isArray(service.services) ? service.services : [],
+        completedAt: service.completedAt,
+        officerName: service.officerName || "",
+      }));
+    }
+
+    function addMembership(membership) {
+      membershipsById.set(membership.memberId, membership);
+      if (customers.has(membership.memberId)) return customers.get(membership.memberId);
+      const serviceHistory = serviceHistoryFor(membership);
       const latestService = serviceHistory.reduce((latest, service) =>
         !latest || new Date(service.completedAt) > new Date(latest.completedAt)
           ? service
           : latest, null);
-      customers.set(key, {
-        customerKey: key,
+      const customer = {
+        customerKey: membership.memberId,
         name: membership.name || "",
         phone: membership.phone || "",
         memberId: membership.memberId,
@@ -166,25 +176,51 @@ router.get("/customers", async (req, res) => {
         collectedTotal: 0,
         outstandingTotal: 0,
         lastOrderAt: latestService?.completedAt || membership.firstServiceAt || membership.createdAt,
-      });
+      };
+      customers.set(membership.memberId, customer);
+      return customer;
     }
 
+    memberships.forEach(addMembership);
+
     for (const order of orders) {
-      const key = customerKeyFromPhone(order.customerPhone);
-      if (!key) continue;
-      const customer = customers.get(key) || {
-        customerKey: key,
-        name: order.customerName || "",
-        phone: order.customerPhone || "",
-        orders: [],
-        serviceHistory: [],
-        agreedTotal: 0,
-        collectedTotal: 0,
-        outstandingTotal: 0,
-        lastOrderAt: order.createdAt,
-      };
-      if (!customer.name) customer.name = order.customerName || "";
-      if (!customer.phone) customer.phone = order.customerPhone || "";
+      let membership = membershipsById.get(order.customerMemberId);
+      if (!membership || normalizeCustomerName(membership.name) !== normalizeCustomerName(order.customerName)) {
+        membership = await ensureCustomerMembership({
+          name: order.customerName,
+          phone: order.customerPhone,
+        });
+      }
+
+      if (!membership.name && order.customerName) {
+        membership.name = order.customerName;
+        await membership.save();
+      }
+      if (!membership.phone && order.customerPhone) {
+        membership.phone = order.customerPhone;
+        await membership.save();
+      }
+      if (order.customerMemberId !== membership.memberId) {
+        order.customerMemberId = membership.memberId;
+        await order.save();
+      }
+
+      const historyContainsOrder = (membership.serviceHistory || []).some(
+        (service) => String(service.orderId) === String(order._id),
+      );
+      if (order.status === "completed" && order.completedAt && !historyContainsOrder) {
+        const result = await recordCompletedOrder(order);
+        membership = result.membership;
+        if (order.customerMemberId !== membership.memberId) {
+          order.customerMemberId = membership.memberId;
+          await order.save();
+        }
+      }
+
+      orderMemberIds.set(String(order._id), membership.memberId);
+      const customer = addMembership(membership);
+      customer.name = membership.name || customer.name || order.customerName || "";
+      customer.phone = membership.phone || customer.phone || order.customerPhone || "";
       customer.orders.push(order);
       customer.agreedTotal += Number(order.totalPrice || 0);
       customer.collectedTotal += receivedAmount(order);
@@ -195,16 +231,23 @@ router.get("/customers", async (req, res) => {
       if (!customer.lastOrderAt || new Date(order.createdAt) > new Date(customer.lastOrderAt)) {
         customer.lastOrderAt = order.createdAt;
       }
-      customers.set(key, customer);
     }
 
-    for (const customer of customers.values()) {
-      if (customer.memberId || !customer.orders.some((order) => order.status === "completed")) continue;
-      const membership = await ensureCustomerMembership({
-        name: customer.name,
-        phone: customer.phone,
+    for (const [memberId, membership] of membershipsById) {
+      const misplacedOrders = (membership.serviceHistory || []).filter((service) => {
+        const assignedMemberId = orderMemberIds.get(String(service.orderId));
+        return assignedMemberId && assignedMemberId !== memberId;
       });
-      customer.memberId = membership.memberId;
+      if (misplacedOrders.length) {
+        membership.serviceHistory = membership.serviceHistory.filter(
+          (service) => !misplacedOrders.some(
+            (misplaced) => String(misplaced.orderId) === String(service.orderId),
+          ),
+        );
+        await membership.save();
+      }
+      const customer = customers.get(memberId);
+      if (customer) customer.serviceHistory = serviceHistoryFor(membership);
     }
 
     return res.json({
@@ -231,33 +274,41 @@ router.get("/customers", async (req, res) => {
 
 router.get("/customers/:customerKey/certificate", async (req, res) => {
   try {
-    const customerKey = req.params.customerKey;
-    if (!/^\d{7,15}$/.test(customerKey)) {
+    const memberId = req.params.customerKey;
+    if (!/^TEME-CUS-\d{4,}$/.test(memberId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid customer record",
       });
     }
 
-    let membership = await CustomerMembership.findOne({ customerKey });
+    let membership = await CustomerMembership.findOne({ memberId });
+    if (!membership) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer membership was not found",
+      });
+    }
     const completedOrders = await Order.find({
       status: "completed",
+      customerMemberId: memberId,
       completedAt: { $exists: true, $ne: null },
     })
       .select("_id customerName customerPhone vehiclePlate vehicleModel services status completedAt receivedBy receivedByName")
       .sort({ completedAt: 1, _id: 1 })
       .lean();
-    const customerOrders = completedOrders.filter(
-      (order) => customerKeyFromPhone(order.customerPhone) === customerKey,
-    );
-    if (!membership && !customerOrders.length) {
-      return res.status(404).json({
-        success: false,
-        message: "No completed customer services were found",
-      });
-    }
-
-    for (const order of customerOrders) {
+    for (const order of completedOrders) {
+      if (normalizeCustomerName(order.customerName) !== normalizeCustomerName(membership.name)) {
+        const correctMembership = await ensureCustomerMembership({
+          name: order.customerName,
+          phone: order.customerPhone,
+        });
+        await Order.updateOne(
+          { _id: order._id },
+          { $set: { customerMemberId: correctMembership.memberId } },
+        );
+        continue;
+      }
       const result = await recordCompletedOrder(order);
       membership = result.membership;
     }
@@ -277,25 +328,34 @@ router.get("/customers/:customerKey/certificate", async (req, res) => {
 
 router.delete("/customers/:customerKey", async (req, res) => {
   try {
-    const key = req.params.customerKey;
-    if (!/^\d{7,15}$/.test(key)) {
+    const memberId = req.params.customerKey;
+    if (!/^TEME-CUS-\d{4,}$/.test(memberId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid customer record",
       });
     }
 
-    const allOrders = await Order.find().select(
-      "_id customerPhone beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds customerInterviewUrl customerInterviewPublicId",
-    );
-    const customerOrders = allOrders.filter((order) => customerKeyFromPhone(order.customerPhone) === key);
-    const membership = await CustomerMembership.findOne({ customerKey: key }).select("_id");
-    if (!customerOrders.length && !membership) {
+    const membership = await CustomerMembership.findOne({ memberId });
+    if (!membership) {
       return res.status(404).json({
         success: false,
         message: "Customer record not found",
       });
     }
+    const allOrders = await Order.find().select(
+      "_id customerMemberId customerName customerPhone beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds customerInterviewUrl customerInterviewPublicId",
+    );
+    const phoneKey = customerKeyFromPhone(membership.phone);
+    const normalizedName = normalizeCustomerName(membership.name);
+    const customerOrders = allOrders.filter((order) =>
+      order.customerMemberId === memberId
+      || (
+        !order.customerMemberId
+        && customerKeyFromPhone(order.customerPhone) === phoneKey
+        && normalizeCustomerName(order.customerName) === normalizedName
+      ),
+    );
 
     if (customerOrders.length) {
       await removeOrderPhotos(customerOrders);
@@ -306,7 +366,7 @@ router.delete("/customers/:customerKey", async (req, res) => {
           _id: { $in: customerOrders.map((order) => order._id) },
         })
       : { deletedCount: 0 };
-    await CustomerMembership.deleteOne({ customerKey: key });
+    await CustomerMembership.deleteOne({ memberId });
     return res.json({
       success: true,
       deletedOrders: deletion.deletedCount || 0,

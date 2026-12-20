@@ -120,6 +120,91 @@ function auditDateBoundary(value) {
   return value === today ? new Date() : date;
 }
 
+function dateFallsInAuditPeriod(value, periodStart, closedAt) {
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime())
+    && (!periodStart || date > periodStart)
+    && date <= closedAt;
+}
+
+function auditPeriodDateQuery(periodStart, closedAt) {
+  return {
+    ...(periodStart ? { $gt: periodStart } : {}),
+    $lte: closedAt,
+  };
+}
+
+async function calculateAuditSnapshot(officerId, periodStart, closedAt, openingBalance) {
+  const orders = await Order.find({
+    receivedBy: officerId,
+    createdAt: { $lte: closedAt },
+  }).select("_id createdAt status totalPrice paymentHistory remainingBalance");
+  const periodOrders = orders.filter((order) =>
+    dateFallsInAuditPeriod(order.createdAt, periodStart, closedAt),
+  );
+  const expenses = await Expense.find({
+    recordedBy: officerId,
+    createdAt: auditPeriodDateQuery(periodStart, closedAt),
+  }).select("amount");
+  let collectedTotal = 0;
+  for (const order of orders) {
+    const payments = Array.isArray(order.paymentHistory) ? order.paymentHistory : [];
+    if (payments.length) {
+      collectedTotal += payments.reduce((sum, payment) => {
+        const paidAt = payment.receivedAt || order.createdAt;
+        return dateFallsInAuditPeriod(paidAt, periodStart, closedAt)
+          ? sum + Number(payment.amount || 0)
+          : sum;
+      }, 0);
+    } else if (dateFallsInAuditPeriod(order.createdAt, periodStart, closedAt)) {
+      collectedTotal += receivedAmount(order);
+    }
+  }
+
+  const expenseTotal = expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+  const closingBalance = orders.reduce(
+    (sum, order) => sum + Math.max(Number(order.remainingBalance || 0), 0),
+    0,
+  );
+
+  return {
+    orderCount: periodOrders.length,
+    completedCount: periodOrders.filter((order) => order.status === "completed").length,
+    agreedTotal: periodOrders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0),
+    collectedTotal,
+    expenseCount: expenses.length,
+    expenseTotal,
+    openingBalance,
+    closingBalance,
+    netTotal: collectedTotal - expenseTotal,
+  };
+}
+
+async function recalculateOfficerAudits(officerId) {
+  const audits = await OfficerAudit.find({ officerId }).sort({ closedAt: 1, _id: 1 });
+  let previousAudit = null;
+  const updates = [];
+
+  for (const audit of audits) {
+    const periodStart = previousAudit ? previousAudit.closedAt : null;
+    const snapshot = await calculateAuditSnapshot(
+      officerId,
+      periodStart,
+      audit.closedAt,
+      previousAudit ? previousAudit.closingBalance : 0,
+    );
+    updates.push({
+      updateOne: {
+        filter: { _id: audit._id },
+        update: { $set: { periodStart, ...snapshot } },
+      },
+    });
+    previousAudit = { closedAt: audit.closedAt, closingBalance: snapshot.closingBalance };
+  }
+
+  if (updates.length) await OfficerAudit.bulkWrite(updates);
+}
+
 router.get("/officers", async (req, res) => {
   try {
     const officers = await User.find({ role: "officer" })
@@ -394,6 +479,99 @@ router.get("/audits", async (req, res) => {
   }
 });
 
+router.delete("/audits/:id", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid audit record",
+      });
+    }
+
+    const audit = await OfficerAudit.findById(req.params.id);
+    if (!audit) {
+      return res.status(404).json({
+        success: false,
+        message: "Audit record not found",
+      });
+    }
+
+    const orderCandidates = await Order.find({
+      receivedBy: audit.officerId,
+      createdAt: { $lte: audit.closedAt },
+    });
+    const ordersToDelete = orderCandidates.filter((order) => {
+      if (dateFallsInAuditPeriod(order.createdAt, audit.periodStart, audit.closedAt)) {
+        return true;
+      }
+      return (order.paymentHistory || []).some((payment) =>
+        dateFallsInAuditPeriod(
+          payment.receivedAt || order.createdAt,
+          audit.periodStart,
+          audit.closedAt,
+        ),
+      );
+    });
+    const expenseFilter = {
+      recordedBy: audit.officerId,
+      createdAt: auditPeriodDateQuery(audit.periodStart, audit.closedAt),
+    };
+    const expensesToDelete = await Expense.find(expenseFilter).select("_id");
+    const orderIds = ordersToDelete.map((order) => order._id);
+    const membershipsWithHistory = orderIds.length
+      ? await CustomerMembership.find({ "serviceHistory.orderId": { $in: orderIds } })
+      : [];
+
+    await removeOrderPhotos(ordersToDelete);
+    await removeOrderInterviews(ordersToDelete);
+
+    if (orderIds.length) {
+      await Order.deleteMany({ _id: { $in: orderIds } });
+    }
+    if (expensesToDelete.length) {
+      await Expense.deleteMany({ _id: { $in: expensesToDelete.map((expense) => expense._id) } });
+    }
+
+    if (membershipsWithHistory.length) {
+      await CustomerMembership.updateMany(
+        { "serviceHistory.orderId": { $in: orderIds } },
+        { $pull: { serviceHistory: { orderId: { $in: orderIds } } } },
+      );
+      for (const affectedMembership of membershipsWithHistory) {
+        const membership = await CustomerMembership.findById(affectedMembership._id);
+        if (!membership) continue;
+        const firstRemainingService = membership.serviceHistory
+          .slice()
+          .sort((left, right) => new Date(left.completedAt) - new Date(right.completedAt))[0];
+        if (firstRemainingService) {
+          membership.firstServiceAt = firstRemainingService.completedAt;
+          membership.certificateIssuedAt = firstRemainingService.completedAt;
+        } else {
+          membership.firstServiceAt = undefined;
+          membership.certificateIssuedAt = undefined;
+        }
+        await membership.save();
+      }
+    }
+
+    await audit.deleteOne();
+    await recalculateOfficerAudits(audit.officerId);
+
+    return res.json({
+      success: true,
+      deletedOrders: orderIds.length,
+      deletedExpenses: expensesToDelete.length,
+      message: "Audit and related order and expense records were deleted",
+    });
+  } catch (error) {
+    console.error("Delete officer audit failed:", error);
+    return res.status(502).json({
+      success: false,
+      message: error.message || "Unable to delete the audit and its related records",
+    });
+  }
+});
+
 router.post("/officers/:id/audits", async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -438,40 +616,11 @@ router.post("/officers/:id/audits", async (req, res) => {
     }
 
     const periodStart = previousAudit ? previousAudit.closedAt : null;
-    const orders = await Order.find({
-      receivedBy: officer._id,
-      createdAt: { $lte: closedAt },
-    });
-    const periodOrders = orders.filter((order) =>
-      !periodStart || new Date(order.createdAt) > periodStart,
-    );
-    const expenses = await Expense.find({
-      recordedBy: officer._id,
-      createdAt: {
-        ...(periodStart ? { $gt: periodStart } : {}),
-        $lte: closedAt,
-      },
-    });
-    let collectedTotal = 0;
-    for (const order of orders) {
-      const payments = Array.isArray(order.paymentHistory) ? order.paymentHistory : [];
-      if (payments.length) {
-        collectedTotal += payments.reduce((sum, payment) => {
-          const paidAt = new Date(payment.receivedAt || order.createdAt);
-          const afterStart = !periodStart || paidAt > periodStart;
-          return afterStart && paidAt <= closedAt
-            ? sum + Number(payment.amount || 0)
-            : sum;
-        }, 0);
-      } else if (!periodStart || new Date(order.createdAt) > periodStart) {
-        collectedTotal += receivedAmount(order);
-      }
-    }
-
-    const expenseTotal = expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
-    const closingBalance = orders.reduce(
-      (sum, order) => sum + Math.max(Number(order.remainingBalance || 0), 0),
-      0,
+    const snapshot = await calculateAuditSnapshot(
+      officer._id,
+      periodStart,
+      closedAt,
+      previousAudit ? previousAudit.closingBalance : 0,
     );
 
     const audit = await OfficerAudit.create({
@@ -480,15 +629,7 @@ router.post("/officers/:id/audits", async (req, res) => {
       officerPhone: officer.phone || "",
       periodStart,
       closedAt,
-      orderCount: periodOrders.length,
-      completedCount: periodOrders.filter((order) => order.status === "completed").length,
-      agreedTotal: periodOrders.reduce((sum, order) => sum + Number(order.totalPrice || 0), 0),
-      collectedTotal,
-      expenseCount: expenses.length,
-      expenseTotal,
-      openingBalance: previousAudit ? previousAudit.closingBalance : 0,
-      closingBalance,
-      netTotal: collectedTotal - expenseTotal,
+      ...snapshot,
       closedBy: req.user._id,
       closedByName: req.user.name || req.user.phone || "",
     });

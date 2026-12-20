@@ -105,6 +105,10 @@ const COPY = {
     auditHistory: "Closed audit history",
     auditClosed: "Audit closed. The officer’s new accounting period has started.",
     noAudits: "No closed audits yet.",
+    deleteAudit: "Delete report",
+    deleteAuditTitle: "Permanently delete this report and its records?",
+    deleteAuditPrompt: "This permanently deletes the audit, orders registered during its period or with a payment received during it (including earlier orders), their photos and videos, and expenses recorded during the period. Customer membership IDs remain, and later audit summaries are recalculated. This cannot be undone.",
+    auditDeleted: "Audit report deleted. {orders} orders and {expenses} expenses were removed; later audit summaries were recalculated.",
     periodStart: "Period start",
     openingBalance: "Opening balance",
     closingBalance: "Closing balance",
@@ -284,6 +288,10 @@ const COPY = {
     auditHistory: "የተዘጉ ኦዲቶች ታሪክ",
     auditClosed: "ኦዲቱ ተዘግቷል። የሰራተኛው አዲስ የሂሳብ ጊዜ ተጀምሯል።",
     noAudits: "የተዘጋ ኦዲት የለም።",
+    deleteAudit: "ሪፖርቱን ሰርዝ",
+    deleteAuditTitle: "ይህን ሪፖርትና ተያያዥ መዝገቦቹን በቋሚነት ይሰርዙ?",
+    deleteAuditPrompt: "ኦዲቱን፣ በዚህ ጊዜ የተመዘገቡ ወይም ክፍያ የተቀበሉ ትዕዛዞችን (ከዚህ በፊት የተመዘገቡትንም ጨምሮ)፣ ፎቶዎችንና ቪዲዮዎችን እና በዚህ ጊዜ የተመዘገቡ ወጪዎችን በቋሚነት ይሰርዛል። የደንበኛ መለያዎች ይቀመጣሉ፣ ቀጣይ የኦዲት ማጠቃለያዎችም እንደገና ይሰላሉ። ይህን መቀልበስ አይቻልም።",
+    auditDeleted: "የኦዲት ሪፖርቱ ተሰርዟል። {orders} ትዕዛዞችና {expenses} ወጪዎች ተወግደዋል፤ ቀጣይ የኦዲት ማጠቃለያዎች እንደገና ተሰልተዋል።",
     periodStart: "የጊዜው መጀመሪያ",
     openingBalance: "የመክፈቻ ቀሪ ሂሳብ",
     closingBalance: "የመዝጊያ ቀሪ ሂሳብ",
@@ -634,6 +642,8 @@ function AdminPortal() {
   const [auditOfficer, setAuditOfficer] = useState(null);
   const [auditDate, setAuditDate] = useState(ethiopianToday);
   const [auditingOfficer, setAuditingOfficer] = useState("");
+  const [auditToDelete, setAuditToDelete] = useState(null);
+  const [deletingAudit, setDeletingAudit] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -739,6 +749,29 @@ function AdminPortal() {
       setError(requestError.message || t("loadError"));
     } finally {
       setAuditingOfficer("");
+    }
+  }
+
+  async function deleteOfficerAudit() {
+    if (!auditToDelete) return;
+    setDeletingAudit(String(auditToDelete._id));
+    setError("");
+    try {
+      const result = await request(`/admin/audits/${auditToDelete._id}`, {
+        method: "DELETE",
+        token,
+      });
+      setAuditToDelete(null);
+      setMessage(t("auditDeleted")
+        .replace("{orders}", String(result.deletedOrders || 0))
+        .replace("{expenses}", String(result.deletedExpenses || 0)));
+      await loadRecords();
+    } catch (requestError) {
+      setError(requestError.message === "Request failed (404)"
+        ? t("endpointNotAvailable")
+        : requestError.message || t("loadError"));
+    } finally {
+      setDeletingAudit("");
     }
   }
 
@@ -1479,7 +1512,19 @@ function AdminPortal() {
               <div className="admin-panel-heading"><div><span className="admin-overline">{t("auditSnapshots")}</span><h2>{t("auditHistory")}</h2></div></div>
               {reportAudits.length ? <div className="admin-audit-history-grid">
                 {reportAudits.map((audit) => <article className="admin-audit-history-card" key={audit._id}>
-                  <header><div><h3>{audit.officerName}</h3><p>{t("periodStart")}: {dateLabel(audit.periodStart, language)} · {t("auditDate")}: {dateLabel(audit.closedAt, language)}</p></div><ShieldCheck size={18} /></header>
+                  <header>
+                    <div><h3>{audit.officerName}</h3><p>{t("periodStart")}: {dateLabel(audit.periodStart, language)} · {t("auditDate")}: {dateLabel(audit.closedAt, language)}</p></div>
+                    <div className="admin-audit-history-actions">
+                      <ShieldCheck size={18} />
+                      <button
+                        type="button"
+                        className="admin-audit-delete-button"
+                        aria-label={`${t("deleteAudit")}: ${audit.officerName}`}
+                        title={t("deleteAudit")}
+                        onClick={() => setAuditToDelete(audit)}
+                      ><Trash2 size={15} /></button>
+                    </div>
+                  </header>
                   <div className="admin-audit-history-metrics">
                     <div><small>{t("orderCount")}</small><strong>{audit.orderCount}</strong></div>
                     <div><small>{t("agreedValue")}</small><strong>{money(audit.agreedTotal, language)}</strong></div>
@@ -1538,6 +1583,18 @@ function AdminPortal() {
           <div className="admin-confirm-actions">
             <button type="button" className="admin-secondary-button" onClick={() => setCustomerToRemove(null)} disabled={deletingCustomer}>{t("cancel")}</button>
             <button type="button" className="admin-remove-button" onClick={deleteCustomer} disabled={deletingCustomer}><Trash2 size={15} />{deletingCustomer ? t("loading") : t("deleteCustomer")}</button>
+          </div>
+        </section>
+      </div>}
+      {auditToDelete && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingAudit) setAuditToDelete(null); }}>
+        <section className="admin-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-audit-title">
+          <button type="button" className="admin-modal-close" onClick={() => setAuditToDelete(null)} aria-label={t("cancel")} disabled={Boolean(deletingAudit)}><X size={20} /></button>
+          <span className="admin-confirm-icon"><Trash2 size={22} /></span>
+          <h2 id="delete-audit-title">{t("deleteAuditTitle")}</h2>
+          <p>{t("deleteAuditPrompt")}</p>
+          <div className="admin-confirm-actions">
+            <button type="button" className="admin-secondary-button" onClick={() => setAuditToDelete(null)} disabled={Boolean(deletingAudit)}>{t("cancel")}</button>
+            <button type="button" className="admin-remove-button" onClick={deleteOfficerAudit} disabled={Boolean(deletingAudit)}><Trash2 size={15} />{deletingAudit ? t("loading") : t("deleteAudit")}</button>
           </div>
         </section>
       </div>}

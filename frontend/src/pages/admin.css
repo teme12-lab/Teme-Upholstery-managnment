@@ -1223,6 +1223,10 @@
 .admin-audit-history-card > header h3 { margin: 0; color: #293f48; font-size: 12px; }
 .admin-audit-history-card > header p { margin: 5px 0 0; color: var(--admin-muted); font-size: 8px; line-height: 1.5; }
 .admin-audit-history-card > header svg { flex: 0 0 auto; color: #28756e; }
+.admin-audit-history-actions { display: flex; align-items: center; gap: 8px; }
+.admin-audit-delete-button { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 1px solid #f0d7d4; border-radius: 7px; color: #a44940; background: #fff5f3; }
+.admin-audit-delete-button:hover { border-color: #e7bbb5; background: #ffebe8; }
+.admin-audit-history-card > header .admin-audit-delete-button svg { color: currentColor; }
 .admin-audit-history-card > footer { margin-top: 10px; color: #85949a; font-size: 8px; }
 .admin-report-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .85fr); gap: 14px; align-items: stretch; }
 .admin-report-columns .admin-panel { min-width: 0; margin-bottom: 0; }

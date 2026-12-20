@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Camera,
@@ -8,14 +8,19 @@ import {
   CircleDollarSign,
   ClipboardList,
   Clock3,
+  CircleStop,
   Gauge,
   LogOut,
+  Mic,
   Menu,
+  Phone,
   Plus,
+  RotateCcw,
   ReceiptText,
   ShieldCheck,
   Sparkles,
   UserRound,
+  Video,
   X,
 } from "lucide-react";
 import AdminPortal from "./pages/AdminPortal.jsx";
@@ -60,6 +65,13 @@ const TEXT = {
     totalOrders: "Total orders",
     pendingOrders: "Pending orders",
     pendingOrdersFoot: "waiting to be finished",
+    orderFilterAll: "All",
+    orderFilterPending: "Pending",
+    orderFilterReceived: "New",
+    orderFilterInProgress: "In progress",
+    orderFilterCompleted: "Finished",
+    orderFilterPaid: "Payments received",
+    clearOrderFilter: "Clear filter",
     paymentsReceived: "Payments received",
     netIncome: "Net income",
     netIncomeFoot: "money received minus expenses",
@@ -74,6 +86,12 @@ const TEXT = {
     quickOrderHint: "Capture customer and vehicle details.",
     quickExpenseHint: "Record a workshop cost.",
     allOrders: "All orders",
+    allOrdersPageHint: "Browse all recorded vehicle orders.",
+    pendingOrdersPageHint: "Orders waiting to be completed.",
+    newOrdersPageHint: "Orders that have been received and are ready to start.",
+    inProgressOrdersPageHint: "Orders currently being worked on.",
+    completedOrdersPageHint: "Orders that have been finished.",
+    paidOrdersPageHint: "Orders with a recorded payment.",
     recentExpenses: "Recent expenses",
     viewExpenses: "View expenses",
     ordersHint: "Register vehicles, follow work progress and check delivery dates.",
@@ -96,6 +114,7 @@ const TEXT = {
     received: "Received",
     inProgress: "In progress",
     completed: "Completed",
+    membershipId: "Membership ID",
     startWork: "Start work",
     finishOrder: "Finish order",
     noOrders: "No orders yet",
@@ -147,7 +166,12 @@ const TEXT = {
     expenseReason: "Reason / details",
     saveExpense: "Save expense",
     finishTitle: "Finish this order",
-    finishHint: "Add clear photos of the completed upholstery before marking it finished.",
+    finishHint: "Add completion photos, confirm the remaining payment, and save any customer handover notes.",
+    customerCallStep: "Contact the customer",
+    customerCallHint: "Call the customer to confirm the vehicle handover. If they are already here, you can continue without calling.",
+    callCustomer: "Call customer",
+    continueToFinish: "Continue to finish order",
+    customerAlreadyHere: "Customer is here",
     finishedPhotos: "Finished vehicle photos",
     finishConfirm: "Complete order",
     fullPaymentReceived: "Was the full payment received?",
@@ -156,6 +180,20 @@ const TEXT = {
     remainingDue: "Remaining amount due",
     customerComment: "Customer comment",
     customerCommentPlaceholder: "Add the customer's feedback or handover notes...",
+    customerInterview: "Customer video interview",
+    customerInterviewHint: "Record an optional short customer handover or feedback interview. Ask for permission before recording.",
+    interviewConsent: "I have the customer's permission to record this video and audio.",
+    startRecording: "Start recording",
+    startingRecording: "Opening camera...",
+    stopRecording: "Stop recording",
+    retakeInterview: "Record again",
+    removeInterview: "Remove recording",
+    recording: "Recording",
+    recordingLimit: "Maximum recording length is 45 seconds.",
+    recordingUnsupported: "Video recording is not supported in this browser.",
+    recordingPermission: "Allow camera and microphone access to record the customer interview.",
+    recordingFailed: "The recording could not be started. Check camera and microphone access and try again.",
+    recordingTooLarge: "This recording is too large. Please record a shorter interview.",
     serviceRequired: "Choose at least one service.",
     photoRequired: "Please add at least one photo.",
     amountError: "Advance payment cannot be greater than the total price.",
@@ -221,6 +259,13 @@ const TEXT = {
     totalOrders: "ጠቅላላ ትዕዛዞች",
     pendingOrders: "ያልተጠናቀቁ ትዕዛዞች",
     pendingOrdersFoot: "ለመጠናቀቅ በመጠባበቅ ላይ",
+    orderFilterAll: "ሁሉም",
+    orderFilterPending: "ያልተጠናቀቁ",
+    orderFilterReceived: "አዲስ",
+    orderFilterInProgress: "በሂደት ላይ",
+    orderFilterCompleted: "የተጠናቀቁ",
+    orderFilterPaid: "የተቀበሉ ክፍያዎች",
+    clearOrderFilter: "ማጣሪያውን አጽዳ",
     paymentsReceived: "የተቀበለ ክፍያ",
     netIncome: "የተጣራ ገቢ",
     netIncomeFoot: "የተቀበለ ገንዘብ ከወጪ በኋላ",
@@ -235,6 +280,12 @@ const TEXT = {
     quickOrderHint: "የደንበኛና የተሽከርካሪ መረጃ ይመዝግቡ።",
     quickExpenseHint: "የስራ ቦታ ወጪ ይመዝግቡ።",
     allOrders: "ሁሉም ትዕዛዞች",
+    allOrdersPageHint: "የተመዘገቡትን ሁሉንም የተሽከርካሪ ትዕዛዞች ይመልከቱ።",
+    pendingOrdersPageHint: "ለመጠናቀቅ የሚጠባበቁ ትዕዛዞች።",
+    newOrdersPageHint: "የተቀበሉ እና ስራ ለመጀመር ዝግጁ የሆኑ ትዕዛዞች።",
+    inProgressOrdersPageHint: "በአሁኑ ጊዜ በስራ ላይ ያሉ ትዕዛዞች።",
+    completedOrdersPageHint: "የተጠናቀቁ ትዕዛዞች።",
+    paidOrdersPageHint: "ክፍያ የተመዘገበላቸው ትዕዛዞች።",
     recentExpenses: "የቅርብ ጊዜ ወጪዎች",
     viewExpenses: "ወጪዎችን ይመልከቱ",
     ordersHint: "ተሽከርካሪዎችን ይመዝግቡ፣ የስራ ሂደትን እና የማስረከቢያ ቀንን ይከታተሉ።",
@@ -257,6 +308,7 @@ const TEXT = {
     received: "ተቀብሏል",
     inProgress: "በሂደት ላይ",
     completed: "ተጠናቋል",
+    membershipId: "የአባልነት መለያ",
     startWork: "ስራ ጀምር",
     finishOrder: "ትዕዛዝ ጨርስ",
     noOrders: "ገና ትዕዛዝ የለም",
@@ -308,7 +360,12 @@ const TEXT = {
     expenseReason: "ምክንያት / ዝርዝር",
     saveExpense: "ወጪ መዝግብ",
     finishTitle: "ይህን ትዕዛዝ ያጠናቅቁ",
-    finishHint: "ትዕዛዙን እንደተጠናቀቀ ከማድረግዎ በፊት የተጠናቀቀውን ስራ ፎቶ ያክሉ።",
+    finishHint: "የተጠናቀቀውን ስራ ፎቶዎች ያክሉ፣ ቀሪ ክፍያውን ያረጋግጡ እና የማስረከቢያ ማስታወሻ ይመዝግቡ።",
+    customerCallStep: "ደንበኛውን ያነጋግሩ",
+    customerCallHint: "መኪናውን ለማስረከብ ከደንበኛው ጋር በስልክ ያረጋግጡ። ደንበኛው እዚህ ካለ ሳይደውሉ መቀጠል ይችላሉ።",
+    callCustomer: "ለደንበኛው ይደውሉ",
+    continueToFinish: "ወደ ማጠናቀቂያ ይቀጥሉ",
+    customerAlreadyHere: "ደንበኛው እዚህ ነው",
     finishedPhotos: "የተጠናቀቀ ስራ ፎቶዎች",
     finishConfirm: "ትዕዛዝ አጠናቅቅ",
     fullPaymentReceived: "ሙሉ ክፍያ ተቀብለዋል?",
@@ -317,6 +374,20 @@ const TEXT = {
     remainingDue: "የቀረ ክፍያ",
     customerComment: "የደንበኛ አስተያየት",
     customerCommentPlaceholder: "የደንበኛውን አስተያየት ወይም የማስረከቢያ ማስታወሻ ያስገቡ...",
+    customerInterview: "የደንበኛ የቪዲዮ ቃለ መጠይቅ",
+    customerInterviewHint: "አማራጭ አጭር የማስረከቢያ ወይም የአስተያየት ቪዲዮ ይቅረጹ። ከመቅረጽዎ በፊት ፈቃድ ይጠይቁ።",
+    interviewConsent: "ይህን ቪዲዮና ድምጽ ለመቅረጽ የደንበኛውን ፈቃድ አግኝቻለሁ።",
+    startRecording: "ቀረጻ ጀምር",
+    startingRecording: "ካሜራውን በመክፈት ላይ...",
+    stopRecording: "ቀረጻ አቁም",
+    retakeInterview: "እንደገና ቅረጽ",
+    removeInterview: "ቀረጻውን አስወግድ",
+    recording: "በመቅረጽ ላይ",
+    recordingLimit: "ከፍተኛው የቀረጻ ጊዜ 45 ሰከንድ ነው።",
+    recordingUnsupported: "በዚህ አሳሽ ቪዲዮ መቅረጽ አይደገፍም።",
+    recordingPermission: "የደንበኛ ቪዲዮ ለመቅረጽ የካሜራና ማይክሮፎን ፈቃድ ይስጡ።",
+    recordingFailed: "ቀረጻውን መጀመር አልተቻለም። የካሜራና ማይክሮፎን ፈቃድን ያረጋግጡና ይሞክሩ።",
+    recordingTooLarge: "ቪዲዮው በጣም ትልቅ ነው። አጭር ቪዲዮ እንደገና ይቅረጹ።",
     serviceRequired: "ቢያንስ አንድ አገልግሎት ይምረጡ።",
     photoRequired: "እባክዎ ቢያንስ አንድ ፎቶ ያክሉ።",
     amountError: "ቅድመ ክፍያው ከጠቅላላ ዋጋው መብለጥ የለበትም።",
@@ -775,8 +846,170 @@ function ExpenseModal({ t, token, onClose, onSaved }) {
   );
 }
 
+function CustomerInterviewRecorder({ t, onChange }) {
+  const [consented, setConsented] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [error, setError] = useState("");
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const startedAtRef = useRef(0);
+  const timerRef = useRef(null);
+  const previewUrlRef = useRef("");
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearInterval(timerRef.current);
+      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    };
+  }, []);
+
+  function clearPreview() {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = "";
+    setPreviewUrl("");
+    setElapsedSeconds(0);
+    onChange(null);
+  }
+
+  async function startRecording() {
+    if (starting || recording) return;
+    setError("");
+    if (!consented) {
+      setError(t("interviewConsent"));
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError(t("recordingUnsupported"));
+      return;
+    }
+
+    setStarting(true);
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      const supportedTypes = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+      const mimeType = supportedTypes.find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        videoBitsPerSecond: 600000,
+        audioBitsPerSecond: 64000,
+      });
+      streamRef.current = stream;
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+      videoRef.current.srcObject = stream;
+      setRecording(true);
+      startedAtRef.current = Date.now();
+      timerRef.current = setInterval(() => {
+        const seconds = Math.floor((Date.now() - startedAtRef.current) / 1000);
+        if (!mountedRef.current) return;
+        setElapsedSeconds(seconds);
+        if (seconds >= 45 && recorder.state === "recording") recorder.stop();
+      }, 250);
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        if (mountedRef.current) setError(t("recordingFailed"));
+      };
+      recorder.onstop = () => {
+        clearInterval(timerRef.current);
+        stream.getTracks().forEach((track) => track.stop());
+        if (videoRef.current) videoRef.current.srcObject = null;
+        if (!mountedRef.current) return;
+        setRecording(false);
+
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "video/webm" });
+        if (!blob.size) {
+          setError(t("recordingFailed"));
+          return;
+        }
+        if (blob.size > 4.5 * 1024 * 1024) {
+          setError(t("recordingTooLarge"));
+          return;
+        }
+        const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+        const file = new File([blob], `customer-interview-${Date.now()}.${extension}`, { type: blob.type });
+        const objectUrl = URL.createObjectURL(blob);
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = objectUrl;
+        setPreviewUrl(objectUrl);
+        onChange(file);
+      };
+      recorder.start(500);
+    } catch (recordingError) {
+      stream?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      recorderRef.current = null;
+      setRecording(false);
+      setError(recordingError.name === "NotAllowedError" || recordingError.name === "PermissionDeniedError"
+        ? t("recordingPermission")
+        : t("recordingFailed"));
+    } finally {
+      if (mountedRef.current) setStarting(false);
+    }
+  }
+
+  function stopRecording() {
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+  }
+
+  return (
+    <section className="customer-interview">
+      <div className="customer-interview-heading">
+        <span className="customer-interview-icon"><Video size={18} /></span>
+        <div><h3>{t("customerInterview")}</h3><p>{t("customerInterviewHint")}</p></div>
+      </div>
+      <label className="interview-consent">
+        <input type="checkbox" checked={consented} onChange={(event) => setConsented(event.target.checked)} disabled={recording} />
+        <span>{t("interviewConsent")}</span>
+      </label>
+      <video
+        ref={videoRef}
+        className={`interview-preview${recording || previewUrl ? " visible" : ""}`}
+        src={previewUrl || undefined}
+        autoPlay={recording}
+        muted={recording}
+        controls={Boolean(previewUrl)}
+        playsInline
+      />
+      {recording && <div className="interview-recording-status"><i />{t("recording")} · 00:{String(elapsedSeconds).padStart(2, "0")} / 00:45</div>}
+      {error && <div className="form-error" role="alert">{error}</div>}
+      <div className="interview-actions">
+        {!recording && !previewUrl && <button type="button" className="button button-outline" onClick={startRecording} disabled={!consented || starting}><Mic size={17} />{starting ? t("startingRecording") : t("startRecording")}</button>}
+        {recording && <button type="button" className="button interview-stop-button" onClick={stopRecording}><CircleStop size={17} />{t("stopRecording")}</button>}
+        {previewUrl && <>
+          <button type="button" className="button button-outline" onClick={clearPreview}><X size={16} />{t("removeInterview")}</button>
+          <button type="button" className="button button-outline" onClick={() => { clearPreview(); setError(""); }}><RotateCcw size={16} />{t("retakeInterview")}</button>
+        </>}
+      </div>
+      {!previewUrl && <p className="interview-limit-note">{t("recordingLimit")}</p>}
+    </section>
+  );
+}
+
 function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
   const [photos, setPhotos] = useState([]);
+  const [customerInterview, setCustomerInterview] = useState(null);
+  const [step, setStep] = useState("contact");
   const [paymentReceived, setPaymentReceived] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [error, setError] = useState("");
@@ -803,6 +1036,7 @@ function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
     body.append("paymentMethod", paymentMethod);
     body.append("customerComment", String(new FormData(event.currentTarget).get("customerComment") || ""));
     photos.forEach((photo) => body.append("completionPhotos", photo));
+    if (customerInterview) body.append("customerInterview", customerInterview);
     setSaving(true);
     setError("");
     try {
@@ -816,8 +1050,25 @@ function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
   }
 
   return (
-    <Modal title={t("finishTitle")} hint={t("finishHint")} onClose={onClose}>
-      <form className="modal-form" onSubmit={submit}>
+    <Modal
+      title={step === "contact" ? t("customerCallStep") : t("finishTitle")}
+      hint={step === "contact" ? t("customerCallHint") : t("finishHint")}
+      onClose={onClose}
+    >
+      {step === "contact" ? <div className="customer-contact-step">
+        <div className="customer-contact-card">
+          <span className="customer-contact-icon"><Phone size={21} /></span>
+          <div><small>{t("customer")}</small><strong>{order.customerName}</strong><span>{order.customerPhone}</span></div>
+        </div>
+        <div className="customer-contact-actions">
+          {order.customerPhone && <a className="button button-primary customer-call-button" href={`tel:${String(order.customerPhone).replace(/[^\d+*#,;]/g, "")}`}>
+            <Phone size={17} />{t("callCustomer")}
+          </a>}
+          <button type="button" className="button button-outline customer-continue-button" onClick={() => setStep("finish")}>
+            {t("customerAlreadyHere")} · {t("continueToFinish")}
+          </button>
+        </div>
+      </div> : <form className="modal-form" onSubmit={submit}>
         <div className="order-mini"><strong>{order.customerName}</strong><span>{order.vehiclePlate} · {order.vehicleModel}</span></div>
         {outstandingBalance > 0 && <div className="form-section">
           <h3><CircleDollarSign size={17} /> {t("payments")}</h3>
@@ -833,10 +1084,11 @@ function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
           {paymentReceived && <label className="field">{t("paymentMethod")}<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} required><option value="" disabled>{t("selectPaymentMethod")}</option><option value="cash">{t("cash")}</option><option value="bank_transfer">{t("bankTransfer")}</option></select></label>}
         </div>}
         <PhotoPicker name="completionPhotos" label={t("finishedPhotos")} files={photos} setFiles={setPhotos} t={t} required />
+        <CustomerInterviewRecorder t={t} onChange={setCustomerInterview} />
         <label className="field">{t("customerComment")}<textarea name="customerComment" rows="3" maxLength={1000} placeholder={t("customerCommentPlaceholder")} /></label>
         {error && <div className="form-error" role="alert">{error}</div>}
-        <div className="modal-actions"><button type="button" className="button button-quiet" onClick={onClose}>{t("cancel")}</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? t("saving") : t("finishConfirm")}</button></div>
-      </form>
+        <div className="modal-actions"><button type="button" className="button button-quiet" onClick={() => setStep("contact")}>{t("customerCallStep")}</button><button type="button" className="button button-quiet" onClick={onClose}>{t("cancel")}</button><button type="submit" className="button button-primary" disabled={saving}>{saving ? t("saving") : t("finishConfirm")}</button></div>
+      </form>}
     </Modal>
   );
 }
@@ -849,7 +1101,7 @@ function OrderRow({ order, t, language, onStatus, onFinish, busy }) {
       <td data-label={t("vehicle")}><div className="table-main">{order.vehiclePlate}</div><div className="table-sub">{order.vehicleModel}</div></td>
       <td data-label={t("delivery")}>{localDate(order.deliveryDate)}</td>
       <td data-label={t("balance")}>{money(balanceDue(order), language)}</td>
-      <td data-label={t("status")}><span className={`status-pill status-${order.status}`}>{statusText}</span></td>
+      <td data-label={t("status")}><span className={`status-pill status-${order.status}`}>{statusText}</span>{order.customerMemberId && <small className="customer-member-id">{t("membershipId")}: {order.customerMemberId}</small>}</td>
       <td data-label={t("action")}>{order.status === "received" && <button type="button" className="table-action table-action-start" disabled={busy} onClick={() => onStatus(order, "in_progress")}><ArrowUpRight size={14} />{busy ? t("saving") : t("startWork")}</button>}
         {order.status === "in_progress" && <button type="button" className="table-action table-action-finish" disabled={busy} onClick={() => onFinish(order)}><Check size={14} />{t("finishOrder")}</button>}
         {order.status === "completed" && <span className="done-mark"><Check size={15} /></span>}
@@ -863,6 +1115,7 @@ function OfficerWorkspace() {
   const [token, setToken] = useState(() => localStorage.getItem("teme-token") || "");
   const [user, setUser] = useState(getStoredUser);
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [orderFilter, setOrderFilter] = useState("all");
   const [orders, setOrders] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -950,8 +1203,26 @@ function OfficerWorkspace() {
 
   const visibleOrders = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return term ? orders.filter((order) => [order.customerName, order.customerPhone, order.vehiclePlate, order.vehicleModel].some((value) => String(value || "").toLowerCase().includes(term))) : orders;
-  }, [orders, search]);
+    return orders.filter((order) => {
+      const matchesFilter = orderFilter === "all" ||
+        (orderFilter === "pending" && order.status !== "completed") ||
+        (orderFilter === "paid" && collectedFromOrder(order) > 0) ||
+        order.status === orderFilter;
+      const matchesSearch = !term || [
+        order.customerName,
+        order.customerPhone,
+        order.vehiclePlate,
+        order.vehicleModel,
+      ].some((value) => String(value || "").toLowerCase().includes(term));
+      return matchesFilter && matchesSearch;
+    });
+  }, [orderFilter, orders, search]);
+
+  function showOrders(filter) {
+    setOrderFilter(filter);
+    setSearch("");
+    setActiveTab("orders");
+  }
 
   if (!token || !user) return <AuthScreen language={language} setLanguage={setLanguage} onAuthenticated={authenticated} />;
 
@@ -960,7 +1231,17 @@ function OfficerWorkspace() {
     { key: "orders", label: t("orders"), icon: ClipboardList, count: orders.length },
     { key: "expenses", label: t("expenses"), icon: ReceiptText },
   ];
-  const pageTitle = activeTab === "orders" ? t("allOrders") : activeTab === "expenses" ? t("expenses") : t("overview");
+  const orderFilters = [
+    { key: "all", title: "allOrders", hint: "allOrdersPageHint" },
+    { key: "pending", title: "pendingOrders", hint: "pendingOrdersPageHint" },
+    { key: "received", title: "receivedOrders", hint: "newOrdersPageHint" },
+    { key: "in_progress", title: "workingOrders", hint: "inProgressOrdersPageHint" },
+    { key: "completed", title: "finishedOrders", hint: "completedOrdersPageHint" },
+    { key: "paid", title: "paymentsReceived", hint: "paidOrdersPageHint" },
+  ];
+  const selectedOrderPage = orderFilters.find((filter) => filter.key === orderFilter) || orderFilters[0];
+  const pageTitle = activeTab === "orders" ? t(selectedOrderPage.title) : activeTab === "expenses" ? t("expenses") : t("overview");
+  const pageHint = activeTab === "orders" ? t(selectedOrderPage.hint) : t("expenseHint");
 
   return (
     <div className="app-shell">
@@ -972,7 +1253,7 @@ function OfficerWorkspace() {
         </div>
         <div className="sidebar-caption">{t("workspace")}</div>
         <nav className="side-nav" aria-label="Main navigation">
-          {nav.map(({ key, label, icon, count }) => <button key={key} type="button" className={`nav-item${activeTab === key ? " active" : ""}`} onClick={() => { setActiveTab(key); setMenuOpen(false); }}>
+          {nav.map(({ key, label, icon, count }) => <button key={key} type="button" className={`nav-item${activeTab === key ? " active" : ""}`} onClick={() => { if (key === "orders") setOrderFilter("all"); setActiveTab(key); setMenuOpen(false); }}>
             {createElement(icon, { size: 19 })}<span>{label}</span>{count !== undefined && <span className="nav-count">{count}</span>}
           </button>)}
         </nav>
@@ -984,7 +1265,7 @@ function OfficerWorkspace() {
       </aside>
       {menuOpen && <button type="button" className="mobile-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {nav.map(({ key, label, icon }) => <button key={key} type="button" className={activeTab === key ? "active" : ""} onClick={() => setActiveTab(key)}>
+        {nav.map(({ key, label, icon }) => <button key={key} type="button" className={activeTab === key ? "active" : ""} onClick={() => { if (key === "orders") setOrderFilter("all"); setActiveTab(key); }}>
           {createElement(icon, { size: 19 })}<span>{label}</span>
         </button>)}
       </nav>
@@ -1010,15 +1291,15 @@ function OfficerWorkspace() {
             </div>
           </section>}
           {activeTab !== "dashboard" && <section className="page-intro compact-intro">
-            <div><div className="date-line"><Sparkles size={15} /> {t("brand")}</div><h1>{pageTitle}</h1><p>{activeTab === "orders" ? t("ordersHint") : t("expenseHint")}</p></div>
+            <div><div className="date-line"><Sparkles size={15} /> {t("brand")}</div><h1>{pageTitle}</h1><p>{pageHint}</p></div>
             <div className="intro-actions">{activeTab === "orders" ? <button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={18} />{t("newOrder")}</button> : <button type="button" className="button button-primary" onClick={() => setModal("expense")}><Plus size={18} />{t("newExpense")}</button>}</div>
           </section>}
           {activeTab === "dashboard" && <section className="stat-grid" aria-label="Financial summary">
-            <article className="stat-card stat-pink"><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{t("orderRegister")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-orange"><Clock3 size={19} /></div><div className="stat-label">{t("pendingOrders")}</div><strong>{totals.pendingOrders}</strong><div className="stat-foot"><span>{t("pendingOrdersFoot")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-blue"><CircleDollarSign size={19} /></div><div className="stat-label">{t("paymentsReceived")}</div><strong>{money(totals.paymentsReceived, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card"><div className="stat-icon stat-icon-purple"><ReceiptText size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></article>
-            <article className="stat-card stat-income"><div className="stat-icon stat-icon-green"><CircleDollarSign size={19} /></div><div className="stat-label">{t("netIncome")}</div><strong>{money(netIncome, language)}</strong><div className="stat-foot"><span>{t("netIncomeFoot")}</span><ArrowUpRight size={15} /></div></article>
+            <button type="button" className="stat-card stat-pink stat-card-action" onClick={() => showOrders("all")}><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{t("orderRegister")}</span><ArrowUpRight size={15} /></div></button>
+            <button type="button" className="stat-card stat-card-action" onClick={() => showOrders("pending")}><div className="stat-icon stat-icon-orange"><Clock3 size={19} /></div><div className="stat-label">{t("pendingOrders")}</div><strong>{totals.pendingOrders}</strong><div className="stat-foot"><span>{t("pendingOrdersFoot")}</span><ArrowUpRight size={15} /></div></button>
+            <button type="button" className="stat-card stat-card-action" onClick={() => showOrders("paid")}><div className="stat-icon stat-icon-blue"><CircleDollarSign size={19} /></div><div className="stat-label">{t("paymentsReceived")}</div><strong>{money(totals.paymentsReceived, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></button>
+            <button type="button" className="stat-card stat-card-action" onClick={() => setActiveTab("expenses")}><div className="stat-icon stat-icon-purple"><ReceiptText size={19} /></div><div className="stat-label">{t("expensesTotal")}</div><strong>{money(totals.expenses, language)}</strong><div className="stat-foot"><span>{t("birr")}</span><ArrowUpRight size={15} /></div></button>
+            <button type="button" className="stat-card stat-income stat-card-action" onClick={() => setActiveTab("expenses")}><div className="stat-icon stat-icon-green"><CircleDollarSign size={19} /></div><div className="stat-label">{t("netIncome")}</div><strong>{money(netIncome, language)}</strong><div className="stat-foot"><span>{t("netIncomeFoot")}</span><ArrowUpRight size={15} /></div></button>
           </section>}
           {dataError && <div className="global-error" role="alert"><span>{dataError}</span><button type="button" onClick={loadData}>{t("dataError")}</button></div>}
           {loading && <div className="loading-line"><span /> {t("loadingRecords")}</div>}
@@ -1026,7 +1307,7 @@ function OfficerWorkspace() {
             <section className="panel recent-orders-panel">
               <div className="panel-heading">
                 <div><span className="panel-overline">{t("orderRegister")}</span><h2>{t("recentOrders")}</h2></div>
-                <button type="button" className="overview-view-all" onClick={() => setActiveTab("orders")}>{t("viewAllOrders")}<ArrowUpRight size={15} /></button>
+                <button type="button" className="overview-view-all" onClick={() => showOrders("all")}>{t("viewAllOrders")}<ArrowUpRight size={15} /></button>
               </div>
               {orders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>
                 {orders.slice(0, 5).map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}
@@ -1035,15 +1316,15 @@ function OfficerWorkspace() {
             <aside className="overview-queue panel">
               <div className="panel-heading"><div><span className="panel-overline">{t("ordersHint")}</span><h2>{t("workQueue")}</h2></div><ClipboardList size={19} /></div>
               <div className="queue-list">
-                <div className="queue-row"><span className="queue-status queue-status-new"><span />{t("receivedOrders")}</span><strong>{workflowTotals.received}</strong></div>
-                <div className="queue-row"><span className="queue-status queue-status-working"><span />{t("workingOrders")}</span><strong>{workflowTotals.inProgress}</strong></div>
-                <div className="queue-row"><span className="queue-status queue-status-done"><span />{t("finishedOrders")}</span><strong>{workflowTotals.completed}</strong></div>
+                <button type="button" className="queue-row" onClick={() => showOrders("received")}><span className="queue-status queue-status-new"><span />{t("receivedOrders")}</span><strong>{workflowTotals.received}<ArrowUpRight size={14} /></strong></button>
+                <button type="button" className="queue-row" onClick={() => showOrders("in_progress")}><span className="queue-status queue-status-working"><span />{t("workingOrders")}</span><strong>{workflowTotals.inProgress}<ArrowUpRight size={14} /></strong></button>
+                <button type="button" className="queue-row" onClick={() => showOrders("completed")}><span className="queue-status queue-status-done"><span />{t("finishedOrders")}</span><strong>{workflowTotals.completed}<ArrowUpRight size={14} /></strong></button>
               </div>
-              <button type="button" className="button button-outline queue-button" onClick={() => setActiveTab("orders")}>{t("openOrders")}<ArrowUpRight size={15} /></button>
+              <button type="button" className="button button-outline queue-button" onClick={() => showOrders("all")}>{t("openOrders")}<ArrowUpRight size={15} /></button>
             </aside>
           </section>}
           {activeTab === "orders" && <section className="panel orders-panel">
-            <div className="panel-heading"><div><span className="panel-overline">{t("orderRegister")}</span><h2>{t("allOrders")}</h2></div>
+            <div className="panel-heading"><div><span className="panel-overline">{t("orderRegister")}</span><h2>{pageTitle}</h2></div>
               <div className="panel-actions"><label className="search-field"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} /><span>⌕</span></label></div>
             </div>
             {visibleOrders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>{visibleOrders.map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}</tbody></table></div> : <EmptyState icon={CarFront} title={t("noOrders")} hint={t("noOrdersHint")} actionLabel={t("newOrder")} onAction={() => setModal("order")} />}

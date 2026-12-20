@@ -34,6 +34,9 @@ const OrderSchema = new mongoose.Schema(
     beforePhotoPublicIds: { type: [String], default: [] },
     completionPhotos: { type: [String], default: [] },
     completionPhotoPublicIds: { type: [String], default: [] },
+    customerInterviewUrl: { type: String, trim: true, default: "" },
+    customerInterviewPublicId: { type: String, trim: true, default: "" },
+    customerMemberId: { type: String, trim: true, default: "" },
     status: {
       type: String,
       enum: ["received", "in_progress", "completed"],

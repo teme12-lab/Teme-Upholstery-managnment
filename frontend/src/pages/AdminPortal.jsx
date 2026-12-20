@@ -66,11 +66,13 @@ const COPY = {
     customerHistory: "Customer history",
     viewCustomer: "View history",
     customerCount: "Customers",
+    membershipId: "Membership ID",
+    membershipPending: "Assigned after the first completed service",
     lastVisit: "Last order",
     deleteCustomer: "Delete customer",
     deleteCustomerTitle: "Permanently delete this customer?",
-    deleteCustomerPrompt: "This permanently deletes the customer’s linked orders and all before/after photos. This cannot be undone.",
-    customerDeleted: "Customer and linked order history were deleted.",
+    deleteCustomerPrompt: "This permanently deletes the customer’s membership ID, linked orders, and all before/after photos. This cannot be undone.",
+    customerDeleted: "Customer, membership ID, and linked order history were deleted.",
     customerSearch: "Search name, phone, plate, or vehicle…",
     orderHistory: "Order history",
     noCustomers: "No customer records found.",
@@ -188,6 +190,8 @@ const COPY = {
     beforePhotos: "Vehicle intake photos",
     finishedPhotos: "Completion photos",
     customerComment: "Customer comment",
+    customerInterview: "Customer video interview",
+    noInterview: "No customer interview recorded.",
     paymentHistory: "Payment history",
     advancePayment: "Advance",
     finalPayment: "Final payment",
@@ -236,11 +240,13 @@ const COPY = {
     customerHistory: "የደንበኛ ታሪክ",
     viewCustomer: "ታሪክ ይመልከቱ",
     customerCount: "ደንበኞች",
+    membershipId: "የአባልነት መለያ",
+    membershipPending: "የመጀመሪያ አገልግሎት ሲጠናቀቅ ይመደባል",
     lastVisit: "የመጨረሻ ትዕዛዝ",
     deleteCustomer: "ደንበኛን ሰርዝ",
     deleteCustomerTitle: "ይህን ደንበኛ ሙሉ በሙሉ ይሰርዙ?",
-    deleteCustomerPrompt: "የደንበኛውን ተያያዥ ትዕዛዞችና ከመጀመሪያ/ከመጨረሻ የተነሱ ፎቶዎችን በቋሚነት ይሰርዛል። ይህን መቀልበስ አይቻልም።",
-    customerDeleted: "ደንበኛውና ተያያዥ የትዕዛዝ ታሪኩ ተሰርዟል።",
+    deleteCustomerPrompt: "የደንበኛውን የአባልነት መለያ፣ ተያያዥ ትዕዛዞችና ከመጀመሪያ/ከመጨረሻ የተነሱ ፎቶዎችን በቋሚነት ይሰርዛል። ይህን መቀልበስ አይቻልም።",
+    customerDeleted: "ደንበኛው፣ የአባልነት መለያውና ተያያዥ የትዕዛዝ ታሪኩ ተሰርዟል።",
     customerSearch: "ስም፣ ስልክ፣ ታርጋ ወይም መኪና ይፈልጉ…",
     orderHistory: "የትዕዛዝ ታሪክ",
     noCustomers: "የደንበኛ መዝገብ አልተገኘም።",
@@ -358,6 +364,8 @@ const COPY = {
     beforePhotos: "ተሽከርካሪው ሲቀበል የተነሱ ፎቶዎች",
     finishedPhotos: "የተጠናቀቀ ስራ ፎቶዎች",
     customerComment: "የደንበኛ አስተያየት",
+    customerInterview: "የደንበኛ የቪዲዮ ቃለ መጠይቅ",
+    noInterview: "የደንበኛ ቃለ መጠይቅ አልተቀረጸም።",
     paymentHistory: "የክፍያ ታሪክ",
     advancePayment: "ቅድመ ክፍያ",
     finalPayment: "የመጨረሻ ክፍያ",
@@ -848,7 +856,7 @@ function AdminPortal() {
         order.vehicleModel,
         order.services?.join(" "),
       ].join(" ")).join(" ");
-      return `${customer.name} ${customer.phone} ${history}`.toLowerCase().includes(term);
+      return `${customer.memberId || ""} ${customer.name} ${customer.phone} ${history}`.toLowerCase().includes(term);
     });
   }, [customers, search]);
 
@@ -1204,7 +1212,7 @@ function AdminPortal() {
 
           {tab === "customers" && <section className="admin-customer-page">
             <div className="admin-panel-heading">
-              <div><span className="admin-overline">{t("customerCount")}</span><h2>{t("customerRecords")}</h2><p>{t("customerHint")}</p></div>
+              <div><span className="admin-overline">{customers.length} {t("customerCount")}</span><h2>{t("customerRecords")}</h2><p>{t("customerHint")}</p></div>
               <SearchField value={search} onChange={setSearch} placeholder={t("customerSearch")} />
             </div>
             {visibleCustomers.length ? <div className="admin-customer-grid">
@@ -1214,6 +1222,10 @@ function AdminPortal() {
                   <div><h2>{customer.name || t("customer")}</h2><p>{customer.phone}</p></div>
                   <span className="admin-customer-count">{customer.orderCount} {t("orderCount").toLowerCase()}</span>
                 </header>
+                <div className={`admin-customer-membership${customer.memberId ? "" : " pending"}`}>
+                  <span className="admin-customer-id-mark">ID</span>
+                  <div><small>{t("membershipId")}</small><strong>{customer.memberId || t("membershipPending")}</strong></div>
+                </div>
                 <div className="admin-customer-metrics">
                   <div><small>{t("agreedValue")}</small><strong>{money(customer.agreedTotal, language)}</strong></div>
                   <div><small>{t("collected")}</small><strong>{money(customer.collectedTotal, language)}</strong></div>
@@ -1453,6 +1465,7 @@ function CustomerDetailsModal({ customer, language, t, onClose, onDelete, onOpen
           <div><span className="admin-overline">{t("customerHistory")}</span><h2 id="customer-history-title">{customer.name || t("customer")}</h2><p>{customer.phone}</p></div>
           <button type="button" className="admin-modal-close" onClick={onClose} aria-label={t("cancel")}><X size={20} /></button>
         </header>
+        {customer.memberId && <div className="admin-customer-modal-membership"><small>{t("membershipId")}</small><strong>{customer.memberId}</strong></div>}
         <div className="admin-customer-modal-summary">
           <Metric icon={CarFront} label={t("orderCount")} value={customer.orderCount} accent="blue" />
           <Metric icon={CircleDollarSign} label={t("agreedValue")} value={money(customer.agreedTotal, language)} accent="violet" />
@@ -1545,7 +1558,14 @@ function OrderDetailModal({ order, language, t, onClose, officerLabel, statusLab
           </div>
           <section className="admin-modal-photo-section"><h3>{t("beforePhotos")}</h3>{photoGallery(order.beforePhotos, t("beforePhotos"))}</section>
           <section className="admin-modal-photo-section"><h3>{t("finishedPhotos")}</h3>{photoGallery(order.completionPhotos, t("finishedPhotos"))}</section>
-          <section className="admin-modal-comment"><h3>{t("customerComment")}</h3><p>{order.customerComment || "—"}</p></section>
+          <section className="admin-modal-comment">
+            <h3>{t("customerInterview")}</h3>
+            {order.customerInterviewUrl
+              ? <video className="admin-customer-interview-video" src={order.customerInterviewUrl} controls playsInline preload="metadata" />
+              : <p className="admin-modal-muted">{t("noInterview")}</p>}
+            <h3>{t("customerComment")}</h3>
+            <p>{order.customerComment || "—"}</p>
+          </section>
         </div>
       </section>
       {photoPreview && <div className="admin-photo-lightbox" role="dialog" aria-modal="true" aria-label={t("photoPreview")} onMouseDown={(event) => { if (event.target === event.currentTarget) setPhotoPreview(null); }}>

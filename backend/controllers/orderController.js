@@ -1,16 +1,34 @@
 const multer = require("multer");
 const Order = require("../models/Order");
-const { storage } = require("../config/cloudinary");
+const { CloudinaryStorage } = require("multer-storage-cloudinary");
+const { cloudinary } = require("../config/cloudinary");
+const { ensureCustomerMembership } = require("../utils/customerMembership");
+
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: (req, file) => file.fieldname === "customerInterview"
+    ? {
+        folder: "teme-upholstery/interviews",
+        resource_type: "video",
+        allowed_formats: ["mp4", "webm", "mov"],
+      }
+    : {
+        folder: "bookings",
+        allowed_formats: ["jpg", "jpeg", "png"],
+        transformation: [{ width: 800, crop: "limit", quality: "auto" }],
+      },
+});
 
 const upload = multer({
   storage,
   limits: {
     fileSize: 5 * 1024 * 1024,
-    files: 8,
+    files: 9,
   },
   fileFilter: (req, file, callback) => {
-    if (!file.mimetype.startsWith("image/")) {
-      return callback(new Error("Only image files are allowed"));
+    const isInterview = file.fieldname === "customerInterview";
+    if (isInterview ? !file.mimetype.startsWith("video/") : !file.mimetype.startsWith("image/")) {
+      return callback(new Error(isInterview ? "Only video files are allowed for customer interviews" : "Only image files are allowed"));
     }
 
     return callback(null, true);
@@ -20,6 +38,7 @@ const upload = multer({
 exports.uploadOrderPhotos = upload.fields([
   { name: "vehiclePhotos", maxCount: 8 },
   { name: "completionPhotos", maxCount: 8 },
+  { name: "customerInterview", maxCount: 1 },
 ]);
 
 function getPaymentTotals(order) {
@@ -208,6 +227,7 @@ exports.updateOrderStatus = async (req, res) => {
     }
 
     const photos = (req.files && req.files.completionPhotos) || [];
+    const interview = (req.files && req.files.customerInterview?.[0]) || null;
     if (status === "completed" && photos.length === 0) {
       return res.status(400).json({
         success: false,
@@ -257,11 +277,22 @@ exports.updateOrderStatus = async (req, res) => {
       }
 
       order.customerComment = customerComment.trim();
+      if (interview) {
+        order.customerInterviewUrl = interview.path;
+        order.customerInterviewPublicId = interview.filename || "";
+      }
     }
 
     if (photos.length) {
       order.completionPhotos.push(...photos.map((photo) => photo.path));
       order.completionPhotoPublicIds.push(...photos.map((photo) => photo.public_id).filter(Boolean));
+    }
+    if (status === "completed") {
+      const membership = await ensureCustomerMembership({
+        name: order.customerName,
+        phone: order.customerPhone,
+      });
+      order.customerMemberId = membership.memberId;
     }
     order.status = status;
     if (status === "completed") order.completedAt = new Date();

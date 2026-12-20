@@ -5,15 +5,13 @@ const User = require("../models/User");
 const Order = require("../models/Order");
 const Expense = require("../models/Expense");
 const OfficerAudit = require("../models/OfficerAudit");
+const CustomerMembership = require("../models/CustomerMembership");
+const { customerKeyFromPhone, ensureCustomerMembership } = require("../utils/customerMembership");
 const { cloudinary } = require("../config/cloudinary");
 const requireAuth = require("../middleware/requireAuth");
 const requireAdmin = require("../middleware/requireAdmin");
 
 router.use(requireAuth, requireAdmin);
-
-function phoneKey(value) {
-  return String(value || "").replace(/\D/g, "");
-}
 
 function receivedAmount(order) {
   const total = Math.max(Number(order.totalPrice) || 0, 0);
@@ -72,6 +70,25 @@ async function removeOrderPhotos(orders) {
   }
 }
 
+async function removeOrderInterviews(orders) {
+  const publicIds = new Set();
+  for (const order of orders) {
+    if (order.customerInterviewPublicId) {
+      publicIds.add(order.customerInterviewPublicId);
+    } else if (order.customerInterviewUrl) {
+      const publicId = orderPhotoPublicId(order.customerInterviewUrl);
+      if (!publicId) throw new Error("Unable to identify a stored customer interview for deletion");
+      publicIds.add(publicId);
+    }
+  }
+  const results = await Promise.all(
+    Array.from(publicIds, (publicId) => cloudinary.uploader.destroy(publicId, { resource_type: "video" })),
+  );
+  if (results.some((result) => !["ok", "not found"].includes(result.result))) {
+    throw new Error("Cloudinary did not confirm deletion of every customer interview");
+  }
+}
+
 function auditDateBoundary(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const dateStart = new Date(`${value}T00:00:00+03:00`);
@@ -116,7 +133,7 @@ router.get("/customers", async (req, res) => {
     const orders = await Order.find().sort({ createdAt: -1 });
     const customers = new Map();
     for (const order of orders) {
-      const key = phoneKey(order.customerPhone);
+      const key = customerKeyFromPhone(order.customerPhone);
       if (!key) continue;
       const customer = customers.get(key) || {
         customerKey: key,
@@ -136,6 +153,15 @@ router.get("/customers", async (req, res) => {
         0,
       );
       customers.set(key, customer);
+    }
+
+    for (const customer of customers.values()) {
+      if (!customer.orders.some((order) => order.status === "completed")) continue;
+      const membership = await ensureCustomerMembership({
+        name: customer.name,
+        phone: customer.phone,
+      });
+      customer.memberId = membership.memberId;
     }
 
     return res.json({
@@ -165,9 +191,9 @@ router.delete("/customers/:customerKey", async (req, res) => {
     }
 
     const allOrders = await Order.find().select(
-      "_id customerPhone beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds",
+      "_id customerPhone beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds customerInterviewUrl customerInterviewPublicId",
     );
-    const customerOrders = allOrders.filter((order) => phoneKey(order.customerPhone) === key);
+    const customerOrders = allOrders.filter((order) => customerKeyFromPhone(order.customerPhone) === key);
     if (!customerOrders.length) {
       return res.status(404).json({
         success: false,
@@ -176,9 +202,11 @@ router.delete("/customers/:customerKey", async (req, res) => {
     }
 
     await removeOrderPhotos(customerOrders);
+    await removeOrderInterviews(customerOrders);
     const deletion = await Order.deleteMany({
       _id: { $in: customerOrders.map((order) => order._id) },
     });
+    await CustomerMembership.deleteOne({ customerKey: key });
     return res.json({
       success: true,
       deletedOrders: deletion.deletedCount || 0,
@@ -335,7 +363,7 @@ router.delete("/officers/:id", async (req, res) => {
       role: "officer",
     }).select("_id name phone");
     const officerOrders = await Order.find({ receivedBy: req.params.id }).select(
-      "_id beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds",
+      "_id beforePhotos completionPhotos beforePhotoPublicIds completionPhotoPublicIds customerInterviewUrl customerInterviewPublicId",
     );
     const officerExpenses = await Expense.find({ recordedBy: req.params.id }).select("_id");
     if (!officer && !officerOrders.length && !officerExpenses.length) {
@@ -346,6 +374,7 @@ router.delete("/officers/:id", async (req, res) => {
     }
 
     await removeOrderPhotos(officerOrders);
+    await removeOrderInterviews(officerOrders);
     await Order.deleteMany({ receivedBy: req.params.id });
     await Expense.deleteMany({ recordedBy: req.params.id });
     if (officer) await User.deleteOne({ _id: officer._id, role: "officer" });

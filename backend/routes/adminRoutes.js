@@ -7,6 +7,10 @@ const Expense = require("../models/Expense");
 const OfficerAudit = require("../models/OfficerAudit");
 const CustomerMembership = require("../models/CustomerMembership");
 const { customerKeyFromPhone, ensureCustomerMembership } = require("../utils/customerMembership");
+const {
+  recordCompletedOrder,
+  serializeMembership,
+} = require("../utils/customerCertificates");
 const { cloudinary } = require("../config/cloudinary");
 const requireAuth = require("../middleware/requireAuth");
 const requireAdmin = require("../middleware/requireAdmin");
@@ -176,6 +180,52 @@ router.get("/customers", async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to load customer records",
+    });
+  }
+});
+
+router.get("/customers/:customerKey/certificate", async (req, res) => {
+  try {
+    const customerKey = req.params.customerKey;
+    if (!/^\d{7,15}$/.test(customerKey)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer record",
+      });
+    }
+
+    const completedOrders = await Order.find({
+      status: "completed",
+      completedAt: { $exists: true, $ne: null },
+    })
+      .select("_id customerName customerPhone vehiclePlate vehicleModel services status completedAt receivedBy receivedByName")
+      .sort({ completedAt: 1, _id: 1 })
+      .lean();
+    const customerOrders = completedOrders.filter(
+      (order) => customerKeyFromPhone(order.customerPhone) === customerKey,
+    );
+    if (!customerOrders.length) {
+      return res.status(404).json({
+        success: false,
+        message: "No completed customer services were found",
+      });
+    }
+
+    let membership;
+    for (const order of customerOrders) {
+      const result = await recordCompletedOrder(order);
+      membership = result.membership;
+    }
+
+    return res.json({
+      success: true,
+      membership: serializeMembership(membership),
+    });
+  } catch (error) {
+    console.error("Load admin customer certificate failed:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load the customer certificate",
     });
   }
 });

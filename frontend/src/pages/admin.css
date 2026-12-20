@@ -1124,8 +1124,9 @@
 .admin-customer-last-order small { color: var(--admin-muted); font-size: 10px; }
 .admin-customer-photo-count { display: inline-flex; align-items: center; gap: 4px; color: #74848a; font-size: 10px; }
 .admin-customer-last-order .admin-customer-photo-count { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); }
-.admin-customer-card > footer { display: flex; gap: 9px; margin-top: 14px; }
-.admin-customer-card > footer button { min-height: 42px; flex: 1; margin: 0; padding: 0 10px; font-size: 11px; }
+.admin-customer-card > footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+.admin-customer-card > footer button { min-height: 42px; width: 100%; min-width: 0; margin: 0; padding: 0 10px; font-size: 11px; }
+.admin-customer-card > footer .admin-remove-button { grid-column: 1 / -1; }
 .admin-customer-modal-membership { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 18px; padding: 12px 14px; border: 1px solid #d8e9e7; border-radius: 12px; color: #245c58; background: linear-gradient(100deg, #edf8f5, #f8fbfa); }
 .admin-customer-modal-membership small { font-size: 11px; font-weight: 650; }
 .admin-customer-modal-membership strong { font-size: 15px; letter-spacing: .3px; }

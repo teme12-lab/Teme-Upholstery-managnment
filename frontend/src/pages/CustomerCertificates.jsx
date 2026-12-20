@@ -43,6 +43,8 @@ const COPY = {
     officer: "Order officer",
     secure: "Secure history — available to authorized officers only.",
     generated: "Order completed successfully! TEME Customer Appreciation Certificate has been generated.",
+    historyUpdated: "Membership retained · {count} completed services on record.",
+    latestService: "Latest service",
     certificateTitle: "Customer Appreciation Certificate",
     close: "Close",
     notFound: "Customer history could not be found or you are not authorized to view it.",
@@ -78,6 +80,8 @@ const COPY = {
     officer: "የትዕዛዝ ኦፊሰር",
     secure: "የተጠበቀ ታሪክ — ለተፈቀደላቸው ኦፊሰሮች ብቻ።",
     generated: "ትዕዛዙ ተጠናቋል! የተሜ የደንበኛ አድናቆት ሰርተፍኬት ተዘጋጅቷል።",
+    historyUpdated: "አባልነቱ ተጠብቋል · {count} የተጠናቀቁ አገልግሎቶች ተመዝግበዋል።",
+    latestService: "የቅርብ ጊዜ አገልግሎት",
     certificateTitle: "የደንበኛ አድናቆት ሰርተፍኬት",
     close: "ዝጋ",
     notFound: "የደንበኛ ታሪኩ አልተገኘም ወይም ለማየት ፈቃድ የለዎትም።",
@@ -106,8 +110,10 @@ function vehicleList(membership) {
   return Array.from(unique.values());
 }
 
-function CertificateModal({ membership, notice, language, onClose }) {
+function CertificateModal({ membership, notice, historyUpdate = false, language, onClose }) {
   const text = COPY[language] || COPY.en;
+  const serviceHistory = membership.serviceHistory || [];
+  const latestService = serviceHistory[serviceHistory.length - 1];
   return (
     <div className="certificate-modal-backdrop" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
@@ -118,6 +124,10 @@ function CertificateModal({ membership, notice, language, onClose }) {
           <button type="button" onClick={onClose} aria-label={text.close}>×</button>
         </header>
         {notice && <div className="certificate-success-notice"><ShieldCheck size={18} /><span>{notice}</span></div>}
+        {historyUpdate && latestService && <div className="certificate-returning-summary">
+          <strong>{text.historyUpdated.replace("{count}", String(serviceHistory.length))}</strong>
+          <span>{text.latestService}: {(latestService.services || []).join(", ")} · {latestService.vehicleModel || "—"} · {latestService.vehiclePlate || "—"}</span>
+        </div>}
         <div className="certificate-modal-scroll">
           <TemeAppreciationCertificate membership={membership} language={language} />
         </div>

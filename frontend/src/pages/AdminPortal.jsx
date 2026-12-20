@@ -2,6 +2,7 @@ import { createElement, useCallback, useEffect, useMemo, useState } from "react"
 import {
   Activity,
   ArrowUpRight,
+  BadgeCheck,
   BarChart3,
   CarFront,
   ChevronLeft,
@@ -21,6 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { CertificateModal } from "./CustomerCertificates.jsx";
 import "./admin.css";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000")
@@ -66,6 +68,8 @@ const COPY = {
     customerHint: "Search repeat customers and review their complete order and photo history.",
     customerHistory: "Customer history",
     viewCustomer: "View history",
+    viewCertificate: "View certificate",
+    certificateLoading: "Loading certificate…",
     customerCount: "Customers",
     membershipId: "Membership ID",
     membershipPending: "Assigned after the first completed service",
@@ -242,6 +246,8 @@ const COPY = {
     customerHint: "ተመላሽ ደንበኞችን ይፈልጉ እና ሙሉ የትዕዛዝና የፎቶ ታሪካቸውን ይመልከቱ።",
     customerHistory: "የደንበኛ ታሪክ",
     viewCustomer: "ታሪክ ይመልከቱ",
+    viewCertificate: "ሰርተፍኬት ይመልከቱ",
+    certificateLoading: "ሰርተፍኬቱን በመጫን ላይ…",
     customerCount: "ደንበኞች",
     membershipId: "የአባልነት መለያ",
     membershipPending: "የመጀመሪያ አገልግሎት ሲጠናቀቅ ይመደባል",
@@ -621,6 +627,8 @@ function AdminPortal() {
   const [customerToRemove, setCustomerToRemove] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [selectedCertificate, setSelectedCertificate] = useState(null);
+  const [loadingCertificate, setLoadingCertificate] = useState("");
   const [auditOfficer, setAuditOfficer] = useState(null);
   const [auditDate, setAuditDate] = useState(ethiopianToday);
   const [auditingOfficer, setAuditingOfficer] = useState("");
@@ -751,6 +759,23 @@ function AdminPortal() {
         : requestError.message || t("loadError"));
     } finally {
       setDeletingCustomer(false);
+    }
+  }
+
+  async function viewCustomerCertificate(customer) {
+    if (!customer.memberId) return;
+    setLoadingCertificate(customer.customerKey);
+    setError("");
+    try {
+      const result = await request(
+        `/admin/customers/${encodeURIComponent(customer.customerKey)}/certificate`,
+        { token },
+      );
+      setSelectedCertificate(result.membership);
+    } catch (requestError) {
+      setError(requestError.message || t("loadError"));
+    } finally {
+      setLoadingCertificate("");
     }
   }
 
@@ -1300,6 +1325,15 @@ function AdminPortal() {
                 </div>
                 <footer>
                   <button type="button" className="admin-primary-button" onClick={() => setSelectedCustomer(customer)}><Eye size={15} />{t("viewCustomer")}</button>
+                  {customer.memberId && <button
+                    type="button"
+                    className="admin-primary-button"
+                    disabled={loadingCertificate === customer.customerKey}
+                    onClick={() => viewCustomerCertificate(customer)}
+                  >
+                    <BadgeCheck size={15} />
+                    {loadingCertificate === customer.customerKey ? t("certificateLoading") : t("viewCertificate")}
+                  </button>}
                   <button type="button" className="admin-remove-button" onClick={() => setCustomerToRemove(customer)}><Trash2 size={15} />{t("deleteCustomer")}</button>
                 </footer>
               </article>)}
@@ -1458,6 +1492,11 @@ function AdminPortal() {
         onClose={() => setSelectedCustomer(null)}
         onDelete={() => setCustomerToRemove(selectedCustomer)}
         onOpenOrder={setSelectedOrder}
+      />}
+      {selectedCertificate && <CertificateModal
+        membership={selectedCertificate}
+        language={language}
+        onClose={() => setSelectedCertificate(null)}
       />}
       {selectedOrder && <OrderDetailModal order={selectedOrder} language={language} t={t} onClose={() => setSelectedOrder(null)} officerLabel={officerLabel} statusLabel={statusLabel} />}
       {officerToRemove && <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deletingOfficer) setOfficerToRemove(null); }}>

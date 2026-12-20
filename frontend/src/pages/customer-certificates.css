@@ -522,6 +522,26 @@
   font-weight: 700;
 }
 
+.certificate-returning-summary {
+  display: grid;
+  gap: 4px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #e8e5e8;
+  color: #414047;
+  background: #fffaf3;
+  font-size: 12px;
+}
+
+.certificate-returning-summary strong {
+  color: #81500a;
+  font-size: 12px;
+}
+
+.certificate-returning-summary span {
+  color: #777078;
+  font-size: 11px;
+}
+
 .certificate-modal-scroll {
   overflow: auto;
   padding: 18px;
@@ -1073,6 +1093,16 @@
     font-size: 11px;
   }
 
+  .certificate-returning-summary {
+    padding: 8px 13px;
+    font-size: 10px;
+  }
+
+  .certificate-returning-summary strong,
+  .certificate-returning-summary span {
+    font-size: 10px;
+  }
+
   .certificate-modal-scroll {
     padding: 10px 6px;
   }
@@ -1161,6 +1191,7 @@
 
   .certificate-modal-header,
   .certificate-success-notice,
+  .certificate-returning-summary,
   .certificate-actions,
   .certificate-action-message {
     display: none !important;

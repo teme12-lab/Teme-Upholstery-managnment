@@ -1212,6 +1212,7 @@ function OfficerWorkspace() {
       setModal({
         type: "certificate",
         membership: result.membership,
+        historyUpdate: result.membership.serviceHistory.length > 1,
         notification: result.certificateGenerated
           ? (language === "am"
             ? "የደንበኛ አድናቆት ሰርተፍኬት ተዘጋጅቷል።"
@@ -1230,6 +1231,7 @@ function OfficerWorkspace() {
     setModal({
       type: "certificate",
       membership: result.membership,
+      historyUpdate: !result.certificateGenerated && result.membership.serviceHistory.length > 1,
       notification: result.certificateGenerated
         ? (language === "am"
           ? "ትዕዛዙ ተጠናቋል! የተሜ የደንበኛ አድናቆት ሰርተፍኬት ተዘጋጅቷል።"
@@ -1416,7 +1418,7 @@ function OfficerWorkspace() {
       {modal === "order" && <OrderModal t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
       {modal === "expense" && <ExpenseModal t={t} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
       {modal && typeof modal === "object" && modal.type === "finish" && <FinishOrderModal order={modal.order} t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={completedOrderSaved} />}
-      {modal && typeof modal === "object" && modal.type === "certificate" && <CertificateModal membership={modal.membership} notice={modal.notification} language={language} onClose={() => setModal(null)} />}
+      {modal && typeof modal === "object" && modal.type === "certificate" && <CertificateModal membership={modal.membership} notice={modal.notification} historyUpdate={modal.historyUpdate} language={language} onClose={() => setModal(null)} />}
     </div>
   );
 }

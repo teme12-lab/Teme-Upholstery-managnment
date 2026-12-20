@@ -80,6 +80,7 @@ const COPY = {
     customerDeleted: "Customer, membership ID, and linked order history were deleted.",
     customerSearch: "Search name, phone, plate, or vehicle…",
     orderHistory: "Order history",
+    archivedService: "Archived completed service",
     noCustomers: "No customer records found.",
     noCustomerOrders: "This customer has no linked orders.",
     auditBy: "Closed by",
@@ -258,6 +259,7 @@ const COPY = {
     customerDeleted: "ደንበኛው፣ የአባልነት መለያውና ተያያዥ የትዕዛዝ ታሪኩ ተሰርዟል።",
     customerSearch: "ስም፣ ስልክ፣ ታርጋ ወይም መኪና ይፈልጉ…",
     orderHistory: "የትዕዛዝ ታሪክ",
+    archivedService: "የተቀመጠ የተጠናቀቀ አገልግሎት",
     noCustomers: "የደንበኛ መዝገብ አልተገኘም።",
     noCustomerOrders: "ይህ ደንበኛ የተያያዙ ትዕዛዞች የሉትም።",
     auditBy: "የዘጋው",
@@ -912,7 +914,11 @@ function AdminPortal() {
         order.vehiclePlate,
         order.vehicleModel,
         order.services?.join(" "),
-      ].join(" ")).join(" ");
+      ].join(" ")).concat((customer.archivedServices || []).map((service) => [
+        service.vehiclePlate,
+        service.vehicleModel,
+        service.services?.join(" "),
+      ].join(" "))).join(" ");
       return `${customer.memberId || ""} ${customer.name} ${customer.phone} ${history}`.toLowerCase().includes(term);
     });
   }, [customers, search]);
@@ -1302,7 +1308,18 @@ function AdminPortal() {
               <SearchField value={search} onChange={setSearch} placeholder={t("customerSearch")} />
             </div>
             {visibleCustomers.length ? <div className="admin-customer-grid">
-              {visibleCustomers.map((customer) => <article className="admin-customer-card" key={customer.customerKey}>
+              {visibleCustomers.map((customer) => {
+                const latestService = (customer.serviceHistory || []).reduce((latest, service) =>
+                  !latest || new Date(service.completedAt) > new Date(latest.completedAt)
+                    ? service
+                    : latest, null);
+                const currentOrder = customer.orders[0];
+                const latestOrder = latestService
+                  && (!currentOrder || new Date(latestService.completedAt) > new Date(currentOrder.createdAt))
+                  ? latestService
+                  : currentOrder;
+                const latestOrderDate = latestOrder?.completedAt || latestOrder?.createdAt;
+                return <article className="admin-customer-card" key={customer.customerKey}>
                 <header>
                   <span className="admin-person-avatar">{(customer.name || "C").slice(0, 1).toUpperCase()}</span>
                   <div><h2>{customer.name || t("customer")}</h2><p>{customer.phone}</p></div>
@@ -1319,8 +1336,8 @@ function AdminPortal() {
                   <div><small>{t("lastVisit")}</small><strong>{dateLabel(customer.lastOrderAt, language)}</strong></div>
                 </div>
                 <div className="admin-customer-last-order">
-                  <span>{customer.orders[0]?.vehiclePlate || "—"}</span>
-                  <small>{customer.orders[0]?.vehicleModel || "—"} · {dateLabel(customer.orders[0]?.createdAt, language)}</small>
+                  <span>{latestOrder?.vehiclePlate || "—"}</span>
+                  <small>{latestOrder?.vehicleModel || "—"} · {dateLabel(latestOrderDate, language)}</small>
                   <span className="admin-customer-photo-count"><Eye size={14} /> {customer.orders.reduce((count, order) => count + (order.beforePhotos?.length || 0) + (order.completionPhotos?.length || 0), 0)}</span>
                 </div>
                 <footer>
@@ -1336,7 +1353,8 @@ function AdminPortal() {
                   </button>}
                   <button type="button" className="admin-remove-button" onClick={() => setCustomerToRemove(customer)}><Trash2 size={15} />{t("deleteCustomer")}</button>
                 </footer>
-              </article>)}
+              </article>;
+              })}
             </div> : <EmptyState icon={Users} title={t("noCustomers")} hint={t("customerHint")} />}
           </section>}
 
@@ -1593,6 +1611,7 @@ function EmptyState({ icon: Icon, title, hint }) {
 }
 
 function CustomerDetailsModal({ customer, language, t, onClose, onDelete, onOpenOrder }) {
+  const archivedServices = customer.archivedServices || [];
   return (
     <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="admin-customer-modal" role="dialog" aria-modal="true" aria-labelledby="customer-history-title">
@@ -1609,7 +1628,7 @@ function CustomerDetailsModal({ customer, language, t, onClose, onDelete, onOpen
         </div>
         <div className="admin-customer-history-list">
           <div className="admin-customer-history-heading"><h3>{t("orderHistory")}</h3><span>{customer.orderCount}</span></div>
-          {customer.orders.length ? customer.orders.map((order) => <article key={order._id}>
+          {customer.orders.map((order) => <article key={order._id}>
             <div className="admin-customer-order-copy">
               <strong>{order.vehiclePlate || "—"} · {order.vehicleModel || "—"}</strong>
               <span>{dateLabel(order.createdAt, language)} · {Array.isArray(order.services) ? order.services.join(", ") : "—"}</span>
@@ -1619,7 +1638,15 @@ function CustomerDetailsModal({ customer, language, t, onClose, onDelete, onOpen
               <span className="admin-customer-photo-count"><Eye size={14} /> {(order.beforePhotos?.length || 0) + (order.completionPhotos?.length || 0)}</span>
               <button type="button" className="admin-view-order" onClick={() => onOpenOrder(order)}><Eye size={14} />{t("viewOrder")}</button>
             </div>
-          </article>) : <EmptyState icon={CarFront} title={t("noCustomerOrders")} hint={t("customerHint")} />}
+          </article>)}
+          {archivedServices.map((service) => <article key={service.orderId}>
+            <div className="admin-customer-order-copy">
+              <strong>{service.vehiclePlate || "—"} · {service.vehicleModel || "—"}</strong>
+              <span>{dateLabel(service.completedAt, language)} · {(service.services || []).join(", ") || "—"}</span>
+              <small>{t("archivedService")}{service.officerName ? ` · ${service.officerName}` : ""}</small>
+            </div>
+          </article>)}
+          {!customer.orders.length && !archivedServices.length && <EmptyState icon={CarFront} title={t("noCustomerOrders")} hint={t("customerHint")} />}
         </div>
         <footer className="admin-customer-modal-footer">
           <button type="button" className="admin-remove-button" onClick={onDelete}><Trash2 size={15} />{t("deleteCustomer")}</button>

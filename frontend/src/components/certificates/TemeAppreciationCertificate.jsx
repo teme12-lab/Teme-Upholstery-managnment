@@ -115,7 +115,8 @@ export default function TemeAppreciationCertificate({ membership, language = "en
   const [actionMessage, setActionMessage] = useState("");
   const text = ACTION_COPY[language] || ACTION_COPY.en;
   const firstService = membership.firstCompletedService || membership.serviceHistory?.[0] || {};
-  const services = (firstService.services || []).map(
+  const certificateService = membership.latestCompletedService || firstService;
+  const services = (certificateService.services || []).map(
     (service) => serviceTranslations[service] || service,
   );
   const serviceHistoryUrl = `${window.location.origin}/?customerHistory=${encodeURIComponent(membership.qrToken)}`;
@@ -216,11 +217,11 @@ export default function TemeAppreciationCertificate({ membership, language = "en
 
             <div className="certificate-detail-cell certificate-vehicle">
               <span className="certificate-icon"><CarFront size={27} /></span>
-              <div><small>Vehicle Model / Brand</small><strong>{firstService.vehicleModel || "—"}</strong></div>
+              <div><small>Vehicle Model / Brand</small><strong>{certificateService.vehicleModel || "—"}</strong></div>
             </div>
             <div className="certificate-detail-cell certificate-plate">
-              <span className="certificate-icon certificate-plate-icon"><span>{firstService.vehiclePlate || "—"}</span></span>
-              <div><small>Vehicle Plate No.</small><strong>{firstService.vehiclePlate || "—"}</strong></div>
+              <span className="certificate-icon certificate-plate-icon"><span>{certificateService.vehiclePlate || "—"}</span></span>
+              <div><small>Vehicle Plate No.</small><strong>{certificateService.vehiclePlate || "—"}</strong></div>
             </div>
 
             <div className="certificate-detail-cell certificate-services">

@@ -42,9 +42,18 @@ async function recordCompletedOrder(order) {
   membership = updatedMembership || await CustomerMembership.findById(membership._id);
 
   if (!membership) throw new Error("Customer membership could not be loaded");
-  if (!membership.name && order.customerName) membership.name = order.customerName;
-  if (!membership.phone && order.customerPhone) membership.phone = order.customerPhone;
-  if (!membership.qrToken || !membership.name || !membership.phone) {
+  let profileChanged = false;
+  const customerName = String(order.customerName || "").trim();
+  const customerPhone = String(order.customerPhone || "").trim();
+  if (customerName && membership.name !== customerName) {
+    membership.name = customerName;
+    profileChanged = true;
+  }
+  if (customerPhone && membership.phone !== customerPhone) {
+    membership.phone = customerPhone;
+    profileChanged = true;
+  }
+  if (!membership.qrToken || profileChanged) {
     await membership.save();
   }
 
@@ -66,6 +75,7 @@ function serializeMembership(membership) {
       officerId: service.officerId ? String(service.officerId) : "",
     }))
     .sort((left, right) => new Date(left.completedAt) - new Date(right.completedAt));
+  const latestCompletedService = serviceHistory[serviceHistory.length - 1] || null;
 
   return {
     _id: String(membership._id),
@@ -77,6 +87,7 @@ function serializeMembership(membership) {
     certificateIssuedAt: membership.certificateIssuedAt || null,
     certificateTemplateVersion: membership.certificateTemplateVersion || CERTIFICATE_TEMPLATE_VERSION,
     firstCompletedService: serviceHistory[0] || null,
+    latestCompletedService,
     serviceHistory,
   };
 }

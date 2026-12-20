@@ -1,6 +1,7 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  BadgeCheck,
   Camera,
   CarFront,
   Check,
@@ -24,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import AdminPortal from "./pages/AdminPortal.jsx";
+import CustomerCertificates, { CertificateModal } from "./pages/CustomerCertificates.jsx";
 
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:5000")
   .replace(/\/+$/, "")
@@ -55,6 +57,10 @@ const TEXT = {
     dashboard: "Overview",
     orders: "Orders",
     expenses: "Expenses",
+    customerCards: "Certificates",
+    customerCertificates: "Customer Appreciation Cards",
+    customerCertificatesHint: "View customer memberships, completed-service history and certificates.",
+    viewCertificate: "View certificate",
     newOrder: "Register order",
     newExpense: "Add expense",
     language: "Language",
@@ -249,6 +255,10 @@ const TEXT = {
     dashboard: "አጠቃላይ እይታ",
     orders: "ትዕዛዞች",
     expenses: "ወጪዎች",
+    customerCards: "ሰርተፍኬቶች",
+    customerCertificates: "የደንበኛ አድናቆት ሰርተፍኬቶች",
+    customerCertificatesHint: "የደንበኛ አባልነትን፣ የተጠናቀቁ አገልግሎቶችን እና ሰርተፍኬቶችን ይመልከቱ።",
+    viewCertificate: "ሰርተፍኬቱን ይመልከቱ",
     newOrder: "ትዕዛዝ መዝግብ",
     newExpense: "ወጪ ጨምር",
     language: "ቋንቋ",
@@ -1040,8 +1050,8 @@ function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
     setSaving(true);
     setError("");
     try {
-      await request(`/orders/${order._id}/status`, { method: "PATCH", token, body });
-      onSaved();
+      const result = await request(`/orders/${order._id}/status`, { method: "PATCH", token, body });
+      onSaved(result);
     } catch (requestError) {
       setError(requestError.message || t("dataError"));
     } finally {
@@ -1093,7 +1103,7 @@ function FinishOrderModal({ order, t, language, token, onClose, onSaved }) {
   );
 }
 
-function OrderRow({ order, t, language, onStatus, onFinish, busy }) {
+function OrderRow({ order, t, language, onStatus, onFinish, onCertificate, busy }) {
   const statusText = order.status === "completed" ? t("completed") : order.status === "in_progress" ? t("inProgress") : t("received");
   return (
     <tr>
@@ -1104,7 +1114,7 @@ function OrderRow({ order, t, language, onStatus, onFinish, busy }) {
       <td data-label={t("status")}><span className={`status-pill status-${order.status}`}>{statusText}</span>{order.customerMemberId && <small className="customer-member-id">{t("membershipId")}: {order.customerMemberId}</small>}</td>
       <td data-label={t("action")}>{order.status === "received" && <button type="button" className="table-action table-action-start" disabled={busy} onClick={() => onStatus(order, "in_progress")}><ArrowUpRight size={14} />{busy ? t("saving") : t("startWork")}</button>}
         {order.status === "in_progress" && <button type="button" className="table-action table-action-finish" disabled={busy} onClick={() => onFinish(order)}><Check size={14} />{t("finishOrder")}</button>}
-        {order.status === "completed" && <span className="done-mark"><Check size={15} /></span>}
+        {order.status === "completed" && <button type="button" className="table-action table-action-certificate" disabled={busy} onClick={() => onCertificate(order)}><BadgeCheck size={14} />{busy ? t("saving") : t("viewCertificate")}</button>}
       </td>
     </tr>
   );
@@ -1114,7 +1124,12 @@ function OfficerWorkspace() {
   const [language, setLanguage] = useState(() => localStorage.getItem("teme-language") || "en");
   const [token, setToken] = useState(() => localStorage.getItem("teme-token") || "");
   const [user, setUser] = useState(getStoredUser);
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [customerHistoryToken, setCustomerHistoryToken] = useState(
+    () => new URLSearchParams(window.location.search).get("customerHistory") || "",
+  );
+  const [activeTab, setActiveTab] = useState(
+    () => new URLSearchParams(window.location.search).has("customerHistory") ? "certificates" : "dashboard",
+  );
   const [orderFilter, setOrderFilter] = useState("all");
   const [orders, setOrders] = useState([]);
   const [expenses, setExpenses] = useState([]);
@@ -1189,6 +1204,43 @@ function OfficerWorkspace() {
     }
   }
 
+  async function viewOrderCertificate(order) {
+    setBusyOrder(order._id);
+    setDataError("");
+    try {
+      const result = await request(`/customer-certificates/order/${order._id}`, { token });
+      setModal({
+        type: "certificate",
+        membership: result.membership,
+        notification: result.certificateGenerated
+          ? (language === "am"
+            ? "የደንበኛ አድናቆት ሰርተፍኬት ተዘጋጅቷል።"
+            : "The TEME Customer Appreciation Certificate has been generated.")
+          : "",
+      });
+      await loadData();
+    } catch (error) {
+      setDataError(error.message || t("dataError"));
+    } finally {
+      setBusyOrder("");
+    }
+  }
+
+  function completedOrderSaved(result) {
+    setModal({
+      type: "certificate",
+      membership: result.membership,
+      notification: result.certificateGenerated
+        ? (language === "am"
+          ? "ትዕዛዙ ተጠናቋል! የተሜ የደንበኛ አድናቆት ሰርተፍኬት ተዘጋጅቷል።"
+          : "Order completed successfully! TEME Customer Appreciation Certificate has been generated.")
+        : (language === "am"
+          ? "ትዕዛዙ ተጠናቋል፤ የደንበኛው አባልነትና የአገልግሎት ታሪክ ተዘምኗል።"
+          : "Order completed. The customer's membership and service history have been updated."),
+    });
+    loadData();
+  }
+
   const totals = useMemo(() => ({
     pendingOrders: orders.filter((order) => order.status !== "completed").length,
     paymentsReceived: orders.reduce((sum, order) => sum + collectedFromOrder(order), 0),
@@ -1230,6 +1282,7 @@ function OfficerWorkspace() {
     { key: "dashboard", label: t("dashboard"), icon: Gauge },
     { key: "orders", label: t("orders"), icon: ClipboardList, count: orders.length },
     { key: "expenses", label: t("expenses"), icon: ReceiptText },
+    { key: "certificates", label: t("customerCards"), icon: BadgeCheck },
   ];
   const orderFilters = [
     { key: "all", title: "allOrders", hint: "allOrdersPageHint" },
@@ -1240,8 +1293,18 @@ function OfficerWorkspace() {
     { key: "paid", title: "paymentsReceived", hint: "paidOrdersPageHint" },
   ];
   const selectedOrderPage = orderFilters.find((filter) => filter.key === orderFilter) || orderFilters[0];
-  const pageTitle = activeTab === "orders" ? t(selectedOrderPage.title) : activeTab === "expenses" ? t("expenses") : t("overview");
-  const pageHint = activeTab === "orders" ? t(selectedOrderPage.hint) : t("expenseHint");
+  const pageTitle = activeTab === "orders"
+    ? t(selectedOrderPage.title)
+    : activeTab === "expenses"
+      ? t("expenses")
+      : activeTab === "certificates"
+        ? t("customerCertificates")
+        : t("overview");
+  const pageHint = activeTab === "orders"
+    ? t(selectedOrderPage.hint)
+    : activeTab === "certificates"
+      ? t("customerCertificatesHint")
+      : t("expenseHint");
 
   return (
     <div className="app-shell">
@@ -1292,7 +1355,11 @@ function OfficerWorkspace() {
           </section>}
           {activeTab !== "dashboard" && <section className="page-intro compact-intro">
             <div><div className="date-line"><Sparkles size={15} /> {t("brand")}</div><h1>{pageTitle}</h1><p>{pageHint}</p></div>
-            <div className="intro-actions">{activeTab === "orders" ? <button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={18} />{t("newOrder")}</button> : <button type="button" className="button button-primary" onClick={() => setModal("expense")}><Plus size={18} />{t("newExpense")}</button>}</div>
+            <div className="intro-actions">{activeTab === "orders"
+              ? <button type="button" className="button button-primary" onClick={() => setModal("order")}><Plus size={18} />{t("newOrder")}</button>
+              : activeTab === "expenses"
+                ? <button type="button" className="button button-primary" onClick={() => setModal("expense")}><Plus size={18} />{t("newExpense")}</button>
+                : null}</div>
           </section>}
           {activeTab === "dashboard" && <section className="stat-grid" aria-label="Financial summary">
             <button type="button" className="stat-card stat-pink stat-card-action" onClick={() => showOrders("all")}><div className="stat-icon"><ClipboardList size={19} /></div><div className="stat-label">{t("totalOrders")}</div><strong>{orders.length}</strong><div className="stat-foot"><span>{t("orderRegister")}</span><ArrowUpRight size={15} /></div></button>
@@ -1310,7 +1377,7 @@ function OfficerWorkspace() {
                 <button type="button" className="overview-view-all" onClick={() => showOrders("all")}>{t("viewAllOrders")}<ArrowUpRight size={15} /></button>
               </div>
               {orders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>
-                {orders.slice(0, 5).map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}
+                {orders.slice(0, 5).map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} onCertificate={viewOrderCertificate} />)}
               </tbody></table></div> : <div className="overview-empty">{t("noRecentOrders")}</div>}
             </section>
             <aside className="overview-queue panel">
@@ -1327,18 +1394,29 @@ function OfficerWorkspace() {
             <div className="panel-heading"><div><span className="panel-overline">{t("orderRegister")}</span><h2>{pageTitle}</h2></div>
               <div className="panel-actions"><label className="search-field"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} /><span>⌕</span></label></div>
             </div>
-            {visibleOrders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>{visibleOrders.map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} />)}</tbody></table></div> : <EmptyState icon={CarFront} title={t("noOrders")} hint={t("noOrdersHint")} actionLabel={t("newOrder")} onAction={() => setModal("order")} />}
+            {visibleOrders.length ? <div className="table-scroll"><table><thead><tr><th>{t("customer")}</th><th>{t("vehicle")}</th><th>{t("delivery")}</th><th>{t("balance")}</th><th>{t("status")}</th><th>{t("action")}</th></tr></thead><tbody>{visibleOrders.map((order) => <OrderRow key={order._id} order={order} t={t} language={language} busy={busyOrder === order._id} onStatus={changeStatus} onFinish={(item) => setModal({ type: "finish", order: item })} onCertificate={viewOrderCertificate} />)}</tbody></table></div> : <EmptyState icon={CarFront} title={t("noOrders")} hint={t("noOrdersHint")} actionLabel={t("newOrder")} onAction={() => setModal("order")} />}
           </section>}
           {activeTab === "expenses" && <section className="panel expenses-panel">
             <div className="panel-heading"><div><span className="panel-overline">{t("costTracker")}</span><h2>{t("expenses")}</h2></div><div className="expenses-total"><span>{t("expensesTotal")}</span><strong>{money(totals.expenses, language)}</strong></div></div>
             {expenses.length ? <div className="table-scroll"><table><thead><tr><th>{t("expenseName")}</th><th>{t("reason")}</th><th>{t("date")}</th><th>{t("amount")}</th></tr></thead><tbody>{expenses.map((expense) => <tr key={expense._id}><td data-label={t("expenseName")}><div className="table-main">{expense.name}</div></td><td data-label={t("reason")}><div className="reason-cell">{expense.reason}</div></td><td data-label={t("date")}>{localDate(expense.date)}</td><td data-label={t("amount")} className="amount-cell">{money(expense.amount, language)}</td></tr>)}</tbody></table></div> : <EmptyState icon={ReceiptText} title={t("noExpenses")} hint={t("noExpensesHint")} actionLabel={t("newExpense")} onAction={() => setModal("expense")} />}
           </section>}
+          {activeTab === "certificates" && <CustomerCertificates
+            language={language}
+            token={token}
+            request={request}
+            historyToken={customerHistoryToken}
+            onClearHistory={() => {
+              setCustomerHistoryToken("");
+              window.history.replaceState({}, "", window.location.pathname);
+            }}
+          />}
           <footer className="page-footer"><span>© {new Date().getFullYear()} Teme Upholstery</span><span>{user.name || t("officer")} · {user.phone}</span></footer>
         </div>
       </main>
       {modal === "order" && <OrderModal t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
       {modal === "expense" && <ExpenseModal t={t} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
-      {modal && typeof modal === "object" && modal.type === "finish" && <FinishOrderModal order={modal.order} t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={() => { setModal(null); loadData(); }} />}
+      {modal && typeof modal === "object" && modal.type === "finish" && <FinishOrderModal order={modal.order} t={t} language={language} token={token} onClose={() => setModal(null)} onSaved={completedOrderSaved} />}
+      {modal && typeof modal === "object" && modal.type === "certificate" && <CertificateModal membership={modal.membership} notice={modal.notification} language={language} onClose={() => setModal(null)} />}
     </div>
   );
 }

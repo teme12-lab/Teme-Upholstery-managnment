@@ -1027,6 +1027,9 @@
 
 .admin-view-order:hover { background: #e6f4f0; }
 .admin-orders-tools { display: flex; align-items: center; gap: 8px; }
+.admin-record-period-toggle { display: inline-flex; flex: 0 0 auto; gap: 3px; padding: 3px; border: 1px solid #e6ecee; border-radius: 10px; background: #f7f9f9; }
+.admin-record-period-toggle button { min-height: 32px; padding: 0 9px; border: 0; border-radius: 7px; color: #78878d; background: transparent; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.admin-record-period-toggle button.active { color: #216f67; background: #fff; box-shadow: 0 2px 6px #18384012; }
 .admin-officer-filters { display: flex; align-items: stretch; gap: 8px; overflow-x: auto; margin: 13px 17px; padding: 2px 1px 8px; scrollbar-color: #cedbdc transparent; scrollbar-width: thin; }
 .admin-officer-filters button { display: flex; min-width: max-content; min-height: 48px; align-items: center; gap: 8px; padding: 6px 11px 6px 7px; border: 1px solid #e8edef; border-radius: 12px; color: #536871; background: #fff; text-align: left; transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
 .admin-officer-filters button:hover { transform: translateY(-1px); border-color: #b8d9d1; background: #f7fbfa; }
@@ -1163,16 +1166,63 @@
 .admin-secondary-button:disabled { cursor: wait; opacity: .6; }
 .admin-secondary-button { border-color: #e2e8ea; color: #536871; background: #fff; }
 
+.admin-expenses-page { display: grid; gap: 14px; }
+.admin-expense-filter-panel,
+.admin-expense-group { margin-bottom: 0; }
+.admin-expense-group { overflow: hidden; }
+.admin-expense-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 18px; border-bottom: 1px solid #eaf0f1; background: linear-gradient(110deg, #fff, #f8fbfa); }
+.admin-expense-officer { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.admin-expense-officer > span { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 12px; color: #267c70; background: #e8f5f1; }
+.admin-expense-officer > div { min-width: 0; }
+.admin-expense-officer small,
+.admin-expense-group-total small { display: block; color: var(--admin-muted); font-size: 9px; font-weight: 650; }
+.admin-expense-officer h3 { overflow: hidden; margin: 3px 0; color: #263d47; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-expense-officer p { margin: 0; color: #85949a; font-size: 9px; }
+.admin-expense-group-total { flex: 0 0 auto; text-align: right; }
+.admin-expense-group-total strong { display: block; margin-top: 4px; color: #a24f44; font-size: 16px; }
+.admin-expense-group .admin-table { min-width: 620px; }
 .admin-report-page { display: grid; gap: 14px; }
 .admin-report-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding: 17px 19px; border: 1px solid var(--admin-line); border-radius: 13px; background: #fff; }
 .admin-report-toolbar p { margin: 6px 0 0; color: var(--admin-muted); font-size: 11px; line-height: 1.55; }
 .admin-report-actions { display: flex; align-items: flex-end; gap: 10px; }
 .admin-report-actions .admin-filter { min-width: 160px; }
 .admin-report-actions .admin-primary-button { min-height: 39px; margin: 0; padding: 0 13px; white-space: nowrap; }
-.admin-report-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.admin-report-page > .admin-officer-filters { margin: 0; }
+.admin-report-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .admin-report-summary .admin-metric { min-height: 115px; padding: 14px; }
 .admin-report-summary .admin-metric-top { font-size: 9px; }
 .admin-report-summary .admin-metric > strong { font-size: clamp(14px, 1.5vw, 19px); }
+.admin-report-opening-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 15px; border: 1px solid #e8e4d8; border-radius: 11px; color: #796943; background: #fbf8ef; font-size: 10px; }
+.admin-report-opening-note strong { font-size: 12px; }
+.admin-report-officer-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 19px; border: 1px solid #dfeae8; border-radius: 13px; background: linear-gradient(110deg, #fff, #f0f8f6); }
+.admin-report-officer-heading h2 { margin: 4px 0; color: #253e47; font-size: 18px; }
+.admin-report-officer-heading p { margin: 0; color: var(--admin-muted); font-size: 10px; }
+.admin-report-officer-heading .admin-audit-button { min-height: 40px; padding: 0 12px; font-size: 10px; }
+.admin-report-officer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+.admin-report-officer-card { display: grid; gap: 13px; padding: 15px; border: 1px solid #e4ebed; border-radius: 14px; background: linear-gradient(145deg, #fff, #fafcfc); box-shadow: 0 8px 22px #172b3508; }
+.admin-report-officer-card > header { display: flex; align-items: center; gap: 9px; }
+.admin-report-officer-card > header > div { min-width: 0; }
+.admin-report-officer-card h3 { overflow: hidden; margin: 0; color: #293f48; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-report-officer-card p { margin: 4px 0 0; color: var(--admin-muted); font-size: 9px; }
+.admin-report-officer-metrics,
+.admin-audit-history-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.admin-report-officer-metrics > div,
+.admin-audit-history-metrics > div { min-width: 0; padding: 9px; border: 1px solid #edf1f2; border-radius: 9px; background: #fbfcfc; }
+.admin-report-officer-metrics small,
+.admin-audit-history-metrics small { display: block; margin-bottom: 4px; color: var(--admin-muted); font-size: 8px; }
+.admin-report-officer-metrics strong,
+.admin-audit-history-metrics strong { display: block; overflow-wrap: anywhere; color: #344b54; font-size: 10px; }
+.admin-report-officer-metrics .admin-report-net,
+.admin-audit-history-metrics .admin-report-net { grid-column: 1 / -1; border-color: #d7eae3; background: #f0f8f4; }
+.admin-report-net strong { color: #247761; }
+.admin-report-officer-card > .admin-primary-button { min-height: 38px; margin: 0; font-size: 10px; }
+.admin-audit-history-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(285px, 1fr)); gap: 12px; padding: 14px; }
+.admin-audit-history-card { min-width: 0; padding: 14px; border: 1px solid #e4ebed; border-radius: 13px; background: linear-gradient(145deg, #fff, #fafcfc); }
+.admin-audit-history-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
+.admin-audit-history-card > header h3 { margin: 0; color: #293f48; font-size: 12px; }
+.admin-audit-history-card > header p { margin: 5px 0 0; color: var(--admin-muted); font-size: 8px; line-height: 1.5; }
+.admin-audit-history-card > header svg { flex: 0 0 auto; color: #28756e; }
+.admin-audit-history-card > footer { margin-top: 10px; color: #85949a; font-size: 8px; }
 .admin-report-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .85fr); gap: 14px; align-items: stretch; }
 .admin-report-columns .admin-panel { min-width: 0; margin-bottom: 0; }
 .admin-report-table-wrap { overflow-x: auto; }
@@ -1317,6 +1367,8 @@
   .admin-panel-heading { min-height: 66px; padding: 12px; }
   .admin-orders-tools { width: 100%; align-items: stretch; flex-direction: column; }
   .admin-orders-tools .admin-search { width: 100%; }
+  .admin-record-period-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-record-period-toggle button { min-height: 38px; font-size: 10px; }
   .admin-officer-filters { gap: 6px; margin: 10px 11px; }
   .admin-officer-filters button { min-height: 44px; gap: 6px; padding: 5px 8px 5px 6px; }
   .admin-officer-filters button strong,
@@ -1349,6 +1401,10 @@
   .admin-report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .admin-report-summary .admin-metric { min-height: 99px; padding: 11px; }
   .admin-report-columns { grid-template-columns: 1fr; gap: 10px; }
+  .admin-report-officer-heading { align-items: stretch; flex-direction: column; }
+  .admin-report-officer-heading .admin-audit-button { width: 100%; }
+  .admin-expense-group-heading { align-items: flex-start; }
+  .admin-expense-group-total strong { font-size: 13px; }
   .admin-report-table-wrap { overflow: visible; }
   .admin-report-table-wrap .admin-table { min-width: 0; }
   .admin-report-table-wrap .admin-table tbody { padding: 2px 12px 8px; }

@@ -2,7 +2,10 @@ const multer = require("multer");
 const Order = require("../models/Order");
 const { CloudinaryStorage } = require("multer-storage-cloudinary");
 const { cloudinary } = require("../config/cloudinary");
-const { ensureCustomerMembership } = require("../utils/customerMembership");
+const {
+  recordCompletedOrder,
+  serializeMembership,
+} = require("../utils/customerCertificates");
 
 const storage = new CloudinaryStorage({
   cloudinary,
@@ -200,6 +203,7 @@ exports.getOrders = async (req, res) => {
 };
 
 exports.updateOrderStatus = async (req, res) => {
+  let orderWasCompleted = false;
   try {
     const { status, paymentReceived, paymentMethod, customerComment } = req.body;
     if (!["in_progress", "completed"].includes(status)) {
@@ -219,10 +223,24 @@ exports.updateOrderStatus = async (req, res) => {
         message: "Order not found",
       });
     }
-    if (order.status === "completed") {
+    if (order.status === "completed" && status !== "completed") {
       return res.status(400).json({
         success: false,
         message: "A completed order cannot be changed",
+      });
+    }
+    if (order.status === "completed") {
+      orderWasCompleted = true;
+      const { membership } = await recordCompletedOrder(order);
+      if (order.customerMemberId !== membership.memberId) {
+        order.customerMemberId = membership.memberId;
+        await order.save();
+      }
+      return res.json({
+        success: true,
+        order,
+        membership: serializeMembership(membership),
+        certificateGenerated: false,
       });
     }
 
@@ -287,23 +305,29 @@ exports.updateOrderStatus = async (req, res) => {
       order.completionPhotos.push(...photos.map((photo) => photo.path));
       order.completionPhotoPublicIds.push(...photos.map((photo) => photo.public_id).filter(Boolean));
     }
-    if (status === "completed") {
-      const membership = await ensureCustomerMembership({
-        name: order.customerName,
-        phone: order.customerPhone,
-      });
-      order.customerMemberId = membership.memberId;
-    }
     order.status = status;
     if (status === "completed") order.completedAt = new Date();
     await order.save();
 
-    return res.json({ success: true, order });
+    if (status !== "completed") return res.json({ success: true, order });
+
+    orderWasCompleted = true;
+    const { membership, certificateGenerated } = await recordCompletedOrder(order);
+    order.customerMemberId = membership.memberId;
+    await order.save();
+    return res.json({
+      success: true,
+      order,
+      membership: serializeMembership(membership),
+      certificateGenerated,
+    });
   } catch (error) {
     console.error("Update vehicle order failed:", error);
     return res.status(500).json({
       success: false,
-      message: "Unable to update this order",
+      message: orderWasCompleted
+        ? "Order completed, but its customer certificate could not be prepared. Reopen the completed order to retry."
+        : "Unable to update this order",
     });
   }
 };

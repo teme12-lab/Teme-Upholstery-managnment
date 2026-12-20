@@ -184,6 +184,8 @@ td { padding: 13px 15px; border-top: 1px solid #f2f0f3; color: #6d6772; font-siz
 .table-action-start:hover:not(:disabled) { border-color: #b9d1f2; background: #e8f1ff; box-shadow: 0 4px 10px #4776b51a; }
 .table-action-finish { border-color: #cfe9dd; color: #21775f; background: #eaf7f0; }
 .table-action-finish:hover:not(:disabled) { border-color: #a9dbc4; background: #ddf2e7; box-shadow: 0 4px 10px #2582631a; }
+.table-action-certificate { border-color: #efc8cc; color: #a92030; background: #fff1f2; }
+.table-action-certificate:hover:not(:disabled) { border-color: #d98d95; background: #ffe7e9; box-shadow: 0 4px 10px #b51f2b1a; }
 .done-mark { display: inline-grid; width: 23px; height: 23px; place-items: center; border-radius: 50%; color: #338261; background: #e9f6ef; }
 .reason-cell { max-width: 310px; overflow: hidden; text-overflow: ellipsis; }
 .amount-cell { color: #423c47; font-weight: 700; }
@@ -389,7 +391,7 @@ td { padding: 13px 15px; border-top: 1px solid #f2f0f3; color: #6d6772; font-siz
   .sidebar.sidebar-open { transform: translateX(0); }
   .sidebar-close { display: grid; margin-left: auto; }
   .mobile-scrim { position: fixed; z-index: 40; inset: 0; display: block; border: 0; background: #211b256e; }
-  .mobile-bottom-nav { position: fixed; z-index: 35; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 7px 10px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid #eeeaf0; border-radius: 15px 15px 0 0; background: #ffffffed; box-shadow: 0 -7px 24px #25172c0c; backdrop-filter: blur(14px); }
+  .mobile-bottom-nav { position: fixed; z-index: 35; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 7px 10px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid #eeeaf0; border-radius: 15px 15px 0 0; background: #ffffffed; box-shadow: 0 -7px 24px #25172c0c; backdrop-filter: blur(14px); }
   .mobile-bottom-nav button { display: flex; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; border-radius: 9px; color: #8d8692; background: transparent; font-size: 11px; font-weight: 600; }
   .mobile-bottom-nav button.active { color: #bf2c68; background: #fff1f6; }
   .mobile-bottom-nav button.active svg { stroke-width: 2.4; }
